@@ -79,7 +79,7 @@ checkout. Re-check a cell before relying on it.
 | `stride-gemini-security-review` | v0.1.1 | `agents/security-reviewer.md`, 74,442 B | `read_file, grep_search, glob, run_shell_command` | **`max_turns: 10`, which the runtime enforces** | `commands/security-review.toml` | `lib/run_eval.sh`, which piped a role-play prompt to `gemini -p`; no CI workflow; `fixtures/` (65 entries) |
 | `stride-opencode-security-review` | v0.1.1 | `agents/security-reviewer.md`, 74,452 B | `read, grep, glob, bash: true`, **`write: false`, `edit: false`** | none found | `commands/security-review.md` | `lib/run_eval.sh`, which runs `opencode run --agent security-reviewer`; no CI workflow; `fixtures/` (65 entries) |
 | `stride-copilot-security-review` | v0.4.2 | `agents/security-reviewer.agent.md`, 72,935 B | `["read", "search", "glob", "run"]`; `run` is not a Copilot tool name (see below) | none found | no command file; the `security-review-essentials` skill carries the `/security-review` pipeline | `scripts/run_eval.sh`, which per its own header (lines 6–7) still calls `claude -p`; `.github/workflows/eval.yml`; `test/fixtures/` (62 entries) |
-| `stride-codex-security-review` | v0.1.2 | `agents/security-reviewer.md`, 74,370 B | `["read", "search", "glob", "shell"]` | none found | `skills/stride-security-review/SKILL.md` | no eval script or CI workflow found; `fixtures/` (65 entries) |
+| `stride-codex-security-review` | v0.1.2 | `agents/security-reviewer.md`, 74,370 B | `["read", "search", "glob", "shell"]`; no Codex documentation lists these names, so none is verified (see below) | none found | `skills/stride-security-review/SKILL.md` | `lib/run_eval.sh`, which ran `codex exec --agent security-reviewer`, a flag Codex's CLI reference does not document; `lib/sarif_transform.sh` and `lib/run_transform_tests.sh`; no CI workflow; `fixtures/` (65 entries) |
 
 The opencode row's tools and Eval / CI cells were corrected on 2026-10-16. At
 v0.1.1 the agent's frontmatter already set `write: false` beside `edit: false` and
@@ -107,6 +107,19 @@ fixes apply there. Check with
 The row's other cells are still v0.4.2's. *The copilot port, as of 2026-10-30*
 below gives the current state.
 
+The codex row's Agent tools and Eval / CI cells were corrected on 2026-11-04.
+`lib/run_eval.sh` was already in v0.1.2 and ran each fixture through
+`codex exec --agent security-reviewer`, a flag Codex's CLI reference does not
+document. `lib/sarif_transform.sh` and `lib/run_transform_tests.sh` were there
+too, so W2279's executable checks apply to codex. Codex's subagents
+documentation defines a custom agent as a TOML file with no `tools` key and
+lists none of the four names, so the tools line is unverified rather than
+wrong. Check with
+`git -C stride-codex-security-review show v0.1.2:lib/run_eval.sh` and
+`git -C stride-codex-security-review ls-tree --name-only v0.1.2 lib/`.
+The row's other cells are still v0.1.2's. *The codex port, as of 2026-11-04*
+below gives the current state.
+
 What this table decides:
 
 - **Every variant carries the same roughly 74 KB agent prompt**, so W2275 (rule
@@ -121,15 +134,19 @@ What this table decides:
     gemini port's W2493: 10 was too tight. It became `max_turns: 24` and
     `timeout_mins: 16`, and W2482 later raised `max_turns` to 26.)
 - **Only Claude Code and copilot have an eval harness and CI.** opencode and gemini
-  have an eval runner but no CI.
+  have an eval runner but no CI. (So does codex: see the codex correction above.)
   - The copilot eval invokes `claude -p` according to its own comment, so it may
     not test the Copilot agent at all. Verify that before porting W2274.
     (Resolved in the copilot port's W2570: the v0.4.2 runner did call `claude -p`.
     It now dispatches the plugin's agent through Copilot CLI with `--plugin-dir`
     and `--agent security-reviewer`, and has not been run against a live CLI.)
   - codex has fixtures but no eval runner. W2274 there means building one, or
-    recording that the variant is unevaluated. gemini's `lib/run_eval.sh` scored
-    the main model rather than the extension's subagent, so W2274 there was a fix
+    recording that the variant is unevaluated. (Corrected in the codex port's
+    W2640: v0.1.2 already had `lib/run_eval.sh`, which called
+    `codex exec --agent security-reviewer`. It now passes the agent file as
+    `model_instructions_file`, and has not been run against a live CLI.)
+    gemini's `lib/run_eval.sh` scored the main model rather than the
+    extension's subagent, so W2274 there was a fix
     to the existing runner (the gemini port's W2486). opencode's `lib/run_eval.sh`
     pipes each prompt into `opencode run --agent security-reviewer`, so W2274 there
     is a fix to the existing runner. At v0.1.1 that runner scored OpenCode's default
@@ -288,6 +305,63 @@ is the user's step (see *Releasing a variant*).
   `budget reached:`. At `stride-copilot` `bd2702f` its skills send neither the tag
   nor the path.
 
+### The codex port, as of 2026-11-04
+
+`stride-codex-security-review` ported this batch in tasks W2634 to W2638 and
+W2640 to W2646, and W2639 folded their notes into one `CHANGELOG.md` entry,
+`[0.2.0]`, with `.codex-plugin/plugin.json` bumped to 0.2.0. The entry has a
+porting map that names, for each upstream change, the task that ported it and
+what was adapted. It claims parity with this repo at 2.7.2 (`fd58c62`). The
+release is prepared but not tagged: v0.1.2 is still the newest tag, and
+re-vendoring it into `stride-codex-marketplace` is the user's step (see
+*Releasing a variant*).
+
+- **Ported:** W2274, W2275, W2276 with D376 and D378, W2278's plugin half, W2279
+  with `6ca7233`, W2282, W2284's plugin half, W2285, W2286, D377, and W2288,
+  which applies here because `.codex-plugin/plugin.json` carries a description:
+  it was already 90 characters, so the port pins the 300-character cap rather
+  than rewriting it. W2634 added `lib/check_agent_contract.sh` as the offline
+  gate, which has no upstream counterpart.
+- **Adapted for Codex CLI:**
+  - The tools line stays `["read", "search", "glob", "shell"]`, unverified,
+    because Codex documents no per-agent tool list. The written read-only
+    contract is the only limit on `shell`.
+  - `codex exec` has no agent flag, so `lib/run_eval.sh` passes the agent file
+    as `-c model_instructions_file=`, with the shell tool off and a read-only
+    sandbox, and sends all eleven packs plus `modes/considerations.md` and
+    `modes/reproduction.md`. `lib/check_eval_invocation.sh` pins the invocation.
+  - Codex gives an agent no plugin-root path, so the 30,716-byte core reads no
+    rule file: the `stride-security-review` skill sends the packs and mode files
+    from its own directory in keyed blocks, the installers copy them, and the
+    contract check bounds the core at 10,240 to 40,960 bytes.
+  - W2279 lives in the skill's Steps 4 to 6, and `lib/sarif_transform.sh` gains
+    `failon` and `suppress`, so those rules do have executable checks
+    (`lib/run_transform_tests.sh`, 119 checks).
+  - The result file is one `shell` heredoc write, made only when the caller
+    sends `modes/result-file.md` with `SECURITY_RESULT_PATH`. The skill never
+    sends it, so a direct caller such as `stride-codex` must.
+  - W2282's 20-call budget is counted by the agent itself.
+  - The probe block has four lines beyond this repo's (the EXIT trap, the
+    `/dev/tty` denial, the `bwrap` `/var` mount and a background last line).
+    They are a candidate to take back here, not a gap in the port.
+- **Not verified live.** Codex CLI was not installed where the port was made.
+  Every check behind the release is offline (`bash lib/test-all.sh` and
+  `pwsh -File lib/test-all.ps1`) or read from Codex's documentation. The eval
+  has not been run and its *Recorded runs* table is empty, and whether Codex
+  loads a Markdown agent file from `.agents/agents/` at all is unverified. The
+  port's changelog lists each check still owed under *Not verified in a live
+  Codex CLI*.
+- **Not applicable**, recorded under *Not applicable to Codex* in that
+  changelog: every `.github/workflows/eval.yml` change, because it has no CI;
+  W2287's measurement; upstream's Claude Code eval flags, W2276's eval
+  overrides and the recorded runs; D377's core-ceiling rise; and the
+  `stride`-side halves, which port to `stride-codex`. Its considerations-mode
+  deep review must send the `/security-review invocation, mode: considerations`
+  tag, `modes/considerations.md` in a keyed rule-file block, and
+  `modes/result-file.md` with `SECURITY_RESULT_PATH`, and expect `partial`
+  verdicts whose note begins `budget reached:`. At `stride-codex` `434ed6b` its
+  skills send neither the tag nor the path.
+
 ---
 
 ## G452 — accuracy
@@ -305,7 +379,8 @@ ever been ticked.
   the Copilot CLI with the plugin's own agent, or record that it evaluates the
   Claude Code prompt. (Done in the copilot port's W2570; not yet run live.)
 - **gemini, codex:** build a runner around their own CLI, or say plainly in the
-  README that the variant is not evaluated.
+  README that the variant is not evaluated. (codex already had one at v0.1.2;
+  the codex port's W2640 fixed its invocation, not yet run live.)
 - **opencode:** fix the existing `lib/run_eval.sh` so that it scores the bundle's
   own agent, not the default agent `opencode run --agent` falls back to for a
   `mode: subagent` agent.
@@ -644,6 +719,8 @@ script to show its cases catch them; `check_agent_contract.sh` pins the prose.
 - The two guards above go with the command and with `lib/sarif_transform.sh`.
   opencode carries both since `684610c` but owes the extra refusals.
   gemini and codex, which have not ported W2279, port all of it with W2279.
+  (codex did, in its port's W2645: its `lib/sarif_transform.sh` carries both
+  guards and the extra refusals.)
 
 The command had no recorded use, so this ports last.
 
