@@ -26,9 +26,9 @@ Why accepted rather than backfilled:
 
 The audit also found **zero** GitHub releases without a matching tag, so the record is incomplete in only this one direction.
 
-## [Unreleased]
+## [2.7.3] - 2026-11-08
 
-The probe hardening the codex port gave its copy of the reproduction block (its W2642 and W2669) is taken back here (W2670). The ports owe the change; `docs/porting-g452-g454.md` records it.
+The probe hardening the codex port gave its copy of the reproduction block (its W2642 and W2669) is taken back here (W2670). The ports owe the change; `docs/porting-g452-g454.md` records it. **The Linux `bwrap` path is still unrun:** the socket search under GNU `find`, `--tmpfs /var` and the `exec bwrap` change have not been run on any host, because the manual Linux run planned for this release was not done. No live eval ran for these changes.
 
 ### Security
 
@@ -54,6 +54,10 @@ The probe hardening the codex port gave its copy of the reproduction block (its 
   - `scripts/check_agent_contract.sh` pins the check, the trap's `PATH` and each new sentence. It keeps out a trap that searches the caller's `PATH` and the two old sentences, and its whole-block break-its drop each change. `scripts/check_probe_cleanup.sh` gains two cases, each run under `bash`, `sh` and `zsh`: an absolute-entry case, where an `rm` planted first on `PATH` must not run in the trap, and a relative-`TMPDIR` case, where the block must refuse and leave no copy in the repository. Its break-its drop the trap's `PATH`, drop the `TMPDIR` check, and drop the trap's `cd /` together with its `PATH`. The trap's `cd /` on its own is now pinned only by its text, because the system `PATH` already keeps the copy's planted `rm` from running. The Linux `bwrap` path has not been run.
   - The W2671 bullet above now follows W2670's sub-bullets, which `dc648f3` had split.
   - **Sizes (`wc -c`, before and after):** `modes/reproduction.md` 14,366 → 15,350 B; `README.md` 57,985 → 58,488 B; `skills/security-review-essentials/SKILL.md` 12,252 → 12,483 B; `scripts/check_agent_contract.sh` 58,545 → 61,946 B; `scripts/check_probe_cleanup.sh` 30,675 → 34,728 B. The agent core is unchanged.
+
+### Documentation
+
+- **Porting-guide corrections (`ad8b1dc`, `0ccf9bf`, `2d00d1e`).** `docs/porting-g452-g454.md` corrects the gemini row's eval cell and its `max_turns` note and records the gemini port's 0.2.0 and opencode's 0.2.0; corrects the copilot row's shell tool name (`execute`, not `run`), its command entry point and its manifest notes, and records the copilot port as of 2026-10-30; and corrects the codex row's eval and tools cells and records the codex port as of 2026-11-04. No change to the agent, the command or the skills.
 
 ## [2.7.2] - 2026-10-16
 

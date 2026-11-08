@@ -43,8 +43,8 @@ that its security review found, here first and then in the ports.
 | D376 | — (follows W2276) | plugin | The W2276 probe sandbox hides the home directory, refuses a copy under it, and runs nothing native from the copy | released in 2.7.1 |
 | D377 | — (follows W2276) | plugin | The agent's git forms and the probe's copy step start no program the reviewed repository's config or attributes name | released in 2.7.2 |
 | D378 | — (follows W2276) | plugin | The macOS probe sandbox denies signals, process-information calls, task ports and POSIX and System V IPC across its boundary | released in 2.7.2 |
-| W2670 | — (follows D378; taken back from the codex port's W2642 and W2669) | plugin | The probe command ends the snippet it starts in any shell, keeps it off the terminal, hides all of `/var` on Linux and refuses there when a host socket is reachable | landed, unreleased (`[Unreleased]` in the CHANGELOG) |
-| W2671 | — (follows W2670; found by the Gemini port's security review) | plugin | No tool the probe command runs outside the box is found through an empty or relative `PATH` entry, in the project root or in the copy; the exit trap uses only the system directories, and a relative `TMPDIR` is refused | landed, unreleased (`[Unreleased]` in the CHANGELOG) |
+| W2670 | — (follows D378; taken back from the codex port's W2642 and W2669) | plugin | The probe command ends the snippet it starts in any shell, keeps it off the terminal, hides all of `/var` on Linux and refuses there when a host socket is reachable | released in 2.7.3 |
+| W2671 | — (follows W2670; found by the Gemini port's security review) | plugin | No tool the probe command runs outside the box is found through an empty or relative `PATH` entry, in the project root or in the copy; the exit trap uses only the system directories, and a relative `TMPDIR` is refused | released in 2.7.3 |
 
 The "Where it lands" column decides who ports what:
 
@@ -604,7 +604,7 @@ no-sandbox lines, and `box env -i PATH=`. Every variant that ports W2276 owes
 this change. opencode carries it, ported by W2387 (`21c8507`, `527a76c`). If a
 variant pins the profile, pin each clause, not `(target others)`.
 
-### W2670 — the probe ends what it starts (landed, unreleased)
+### W2670 — the probe ends what it starts (released in 2.7.3)
 
 **Change.** The codex port hardened its copy of the probe block twice, in
 W2642 (released in its 0.2.0) and W2669 (unreleased), and this task takes the
@@ -679,7 +679,7 @@ search-result break-it plants a syntax error rather than the break it names;
 this repo's copy uses `index` and `substr` instead, and the codex port owes
 that fix too.
 
-### W2671 — no tool lookup reaches the repository or the copy (landed, unreleased)
+### W2671 — no tool lookup reaches the repository or the copy (released in 2.7.3)
 
 **Change.** The probe command finds every tool it runs outside the box on
 `PATH`: `mktemp`, `git`, `tar` and `find` from the project root, `tr`,
