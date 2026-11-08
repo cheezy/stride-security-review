@@ -17,7 +17,9 @@ to *landed* and replace its "Planned change" paragraph with what actually
 shipped, including the commit and the release. A planned section describes
 intent, not shipped behaviour. All of the G452–G454 tasks were *planned* on
 2026-10-02; D376, a defect in the W2276 block, was added on 2026-10-15, and
-D378, a further defect in that block's macOS profile, on the same day.
+D378, a further defect in that block's macOS profile, on the same day. W2670,
+added on 2026-11-05, takes back into that block the hardening the codex port
+gave its copy.
 
 ## Status
 
@@ -40,6 +42,7 @@ D378, a further defect in that block's macOS profile, on the same day.
 | D376 | — (follows W2276) | plugin | The W2276 probe sandbox hides the home directory, refuses a copy under it, and runs nothing native from the copy | released in 2.7.1 |
 | D377 | — (follows W2276) | plugin | The agent's git forms and the probe's copy step start no program the reviewed repository's config or attributes name | released in 2.7.2 |
 | D378 | — (follows W2276) | plugin | The macOS probe sandbox denies signals, process-information calls, task ports and POSIX and System V IPC across its boundary | released in 2.7.2 |
+| W2670 | — (follows D378; taken back from the codex port's W2642 and W2669) | plugin | The probe command ends the snippet it starts in any shell, keeps it off the terminal, hides all of `/var` on Linux and refuses there when a host socket is reachable | landed, unreleased (`[Unreleased]` in the CHANGELOG) |
 
 The "Where it lands" column decides who ports what:
 
@@ -312,9 +315,8 @@ W2640 to W2646, and W2639 folded their notes into one `CHANGELOG.md` entry,
 `[0.2.0]`, with `.codex-plugin/plugin.json` bumped to 0.2.0. The entry has a
 porting map that names, for each upstream change, the task that ported it and
 what was adapted. It claims parity with this repo at 2.7.2 (`fd58c62`). The
-release is prepared but not tagged: v0.1.2 is still the newest tag, and
-re-vendoring it into `stride-codex-marketplace` is the user's step (see
-*Releasing a variant*).
+release is tagged as v0.2.0 (`ef42d26`); re-vendoring it into
+`stride-codex-marketplace` is the user's step (see *Releasing a variant*).
 
 - **Ported:** W2274, W2275, W2276 with D376 and D378, W2278's plugin half, W2279
   with `6ca7233`, W2282, W2284's plugin half, W2285, W2286, D377, and W2288,
@@ -341,9 +343,14 @@ re-vendoring it into `stride-codex-marketplace` is the user's step (see
     sends `modes/result-file.md` with `SECURITY_RESULT_PATH`. The skill never
     sends it, so a direct caller such as `stride-codex` must.
   - W2282's 20-call budget is counted by the agent itself.
-  - The probe block has four lines beyond this repo's (the EXIT trap, the
-    `/dev/tty` denial, the `bwrap` `/var` mount and a background last line).
-    They are a candidate to take back here, not a gap in the port.
+  - The probe block had four lines beyond this repo's (the EXIT trap, the
+    `/dev/tty` denial, the `bwrap` `/var` mount and a background last line),
+    and the codex port's unreleased W2669 changed it again (the perl
+    process-group step, `exec` in both boxes, the Linux socket search and the
+    trap's separate group and process variables). W2670 took all of it back
+    here, and its review moved the trap's unlock inside the box, so the two
+    blocks now differ in that one step as well as the codex bullet indent; the
+    codex port owes the unlock change. See *W2670* below.
 - **Not verified live.** Codex CLI was not installed where the port was made.
   Every check behind the release is offline (`bash lib/test-all.sh` and
   `pwsh -File lib/test-all.ps1`) or read from Codex's documentation. The eval
@@ -463,8 +470,8 @@ it; Claude Code could not. opencode's `edit: false` still leaves its shell able
 to write, so the written rule is needed there too.
 Where no eval exists (see W2274), keep the shell and port the rule only.
 
-**D376 and D378 changed this block after 2.7.0** — re-copy it from the sections
-below, not from a 2.7.0 port.
+**D376, D378 and W2670 changed this block after 2.7.0** — re-copy it from the
+sections below, not from a 2.7.0 port.
 
 ### D376 — a confined probe sandbox (released in 2.7.1)
 
@@ -594,6 +601,81 @@ ports key on are unchanged: `stride-security-probe.XXXXXX`, the `CI` and
 no-sandbox lines, and `box env -i PATH=`. Every variant that ports W2276 owes
 this change. opencode carries it, ported by W2387 (`21c8507`, `527a76c`). If a
 variant pins the profile, pin each clause, not `(target others)`.
+
+### W2670 — the probe ends what it starts (landed, unreleased)
+
+**Change.** The codex port hardened its copy of the probe block twice, in
+W2642 (released in its 0.2.0) and W2669 (unreleased), and this task takes the
+final state back into `modes/reproduction.md`. The block grows from 18 lines to
+20:
+
+- the EXIT trap keeps the snippet's process group (`g`) and its process ID
+  (`p`) apart, kills each only while it is set, then makes every directory in
+  the copy writable again before `rm -rf`, so a directory the snippet locked
+  cannot keep the copy. Here, unlike the codex block, that unlock runs inside
+  the box: `(box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;)`,
+  only once `box` is defined. Run outside it, as the codex block runs it, a
+  process that outlived the snippet could swap one of the copy's directories
+  for a link between `find`'s check and `chmod`, which follows links, and so
+  set the owner's permission bits on a file of yours outside the copy; inside
+  the box that write is refused (the W2670 security review's finding);
+- on macOS a new line refuses to probe without `/usr/bin/perl`, `box` runs
+  `exec sandbox-exec`, the profile adds `(deny file-read* (regex #"^/dev/tty"))`
+  after `(deny ipc-sysv*)`, and the snippet starts through
+  `/usr/bin/env -i /usr/bin/perl -e 'setpgrp(0, 0); exec { $ARGV[0] } @ARGV; exit 127'`,
+  which makes it the leader of its own process group in any shell;
+- on Linux a new line runs a bounded `timeout -k 2 10 find /` before `box` and
+  refuses to probe when it finds a socket, a named pipe or a second path to
+  the home directory outside the hidden trees, when it fails or times out, or
+  when the home path holds a `*`, `?` or `[`; `box` runs `exec bwrap`, and
+  `--tmpfs /var` replaces `--tmpfs /var/tmp`;
+- the last line runs the snippet in the background with `</dev/null`, waits for
+  it, forgets `p` once it is reaped, keeps `g` only while
+  `kill -0 -- "-$g"` finds a member, prints `snippet exit: <n>` and sends the
+  whole subshell's output through `2>&1 | cat`.
+
+The task as filed named a `(set -m)` guard on the last line. That was W2642's
+form; W2669 removed it, because `zsh` without a terminal refuses `set -m` and
+the snippet's background processes then outlived the command, and replaced it
+with the perl step. This repo takes the final form and has no `(set -m)`.
+
+The paragraph after the block says what the Linux search covers and skips, and
+names its residuals: it cannot see a bind mount, outside the home directory,
+of a directory inside it, and it looks only once, before the box starts. It
+then says how the command ends: the background snippet, the pipe and the
+`/dev/tty*` denial, the kill, unlock and remove, the reaped-PID rule, the perl
+step, `exec` on both systems, and two more residuals: on macOS a process that
+leaves the snippet's process group (`setsid()`, `setpgid()`) can outlive the
+command, still inside the box, and on either system a command killed with
+`SIGKILL` cleans nothing up. The left-behind paragraph adds that such a
+survivor can create the copy's directory again. The Codex-only paragraph about
+running inside Codex's own sandbox is not taken back. `README.md` and the
+essentials skill say the same.
+
+`scripts/check_agent_contract.sh` pins each new line and sentence, keeps the
+old trap, an unlock outside the box, `--tmpfs /var/tmp`, `set -m` and the
+single `kill` out, and now pins
+the whole fenced block byte for byte, with break-its showing an added
+`(allow ...)`, `--share-net`, a home `--bind`, an extra `env -i` variable, an
+inserted line and a renamed fence each fail it. The new
+`scripts/check_probe_cleanup.sh` runs the block on macOS under `bash`, `sh` and
+`zsh` with no terminal, including a snippet that locks a nested directory pair
+in the copy; CI runs on Linux and does not run it. The Linux `bwrap`
+path has not been run: no Linux host with `bwrap` was available.
+
+**Per variant.** Re-copy the whole fenced block, the paragraph after it and the
+left-behind paragraph; a variant that pins the block should pin it whole. The
+strings ports key on are unchanged: `stride-security-probe.XXXXXX`, the `CI`
+and no-sandbox lines, and `box env -i PATH=`. Every variant that ports W2276
+owes this change. codex carries it, W2642 in 0.2.0 and W2669 unreleased, except
+the boxed unlock, which it still owes. A
+variant that copies `scripts/check_probe_cleanup.sh` must change its `awk`
+fences and its search-line `grep` to match its own layout, as the codex copy's
+bullet indent shows. The codex copy's break-it helper also builds its copies
+with `gsub`, which reads an `&` in the replacement as the matched text, so its
+search-result break-it plants a syntax error rather than the break it names;
+this repo's copy uses `index` and `substr` instead, and the codex port owes
+that fix too.
 
 ### W2277 — `stride` consumes findings (planned; `stride`-side)
 

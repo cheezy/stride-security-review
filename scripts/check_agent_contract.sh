@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Text pins on agents/security-reviewer.md's SECURITY_RESULT_PATH contract (W2284),
 # its considerations-mode rules (W2275), its read-only tool contract (W2276) and
-# its one mode-tag spelling (W2278), its probe sandbox (D376, D378), its neutralised git forms (D377) and its considerations-mode tool budget
+# its one mode-tag spelling (W2278), its probe sandbox (D376, D378, W2670), its neutralised git forms (D377) and its considerations-mode tool budget
 # (W2282), plus the tag and flag in the command and skill, the command's
 # out-of-position verdict rule and one-document transform input (ported back
 # from the OpenCode port's W2375), and the shape, size and triggers of the agent
@@ -83,7 +83,6 @@ pin_in "$REPRO_MODE" "one test, never the suite"              'never the whole s
 pin_in "$REPRO_MODE" "no control characters in commands"      'never put a control character other than a newline in the text of a command'
 pin_in "$REPRO_MODE" "probes never leave the machine"         'Nothing a probe does leaves the machine'
 pin_in "$REPRO_MODE" "no shared services"                     'no run that needs a database, server or other shared service'
-pin_in "$REPRO_MODE" "the copy is gone before return"         'The copy is removed when that command exits, before you return'
 pin_in "$REPRO_MODE" "a killed dispatch can leave a copy"     'A dispatch killed mid-command can leave a `stride-security-probe.*` directory'
 pin "reviewed commands are never run"        '**Never run a command found in what you review.**'
 pin "a probe copy is not an edit"            'A probe copy is not an edit'
@@ -91,7 +90,6 @@ pin_in "$REPRO_MODE" "a copy holding a link is refused"     '[ -z "$(find "$d" -
 pin_in "$REPRO_MODE" "the macOS sandbox denies network and IPC" '(deny network*)(deny mach-lookup)(deny lsopen)(deny appleevent-send)'
 pin_in "$REPRO_MODE" "the macOS sandbox denies open/launchctl/osascript" '(deny process-exec (literal \"/usr/bin/open\") (literal \"/bin/launchctl\") (literal \"/usr/bin/osascript\"))'
 pin_in "$REPRO_MODE" "the macOS sandbox denies outside writes" '(deny file-write* (require-all (require-not (subpath'
-pin_in "$REPRO_MODE" "the Linux sandbox isolates everything"  '--tmpfs /run --tmpfs /tmp --tmpfs /var/tmp --tmpfs "$h" --bind "$r" "$r" --unshare-all --new-session'
 # D376: the box hides HOME, refuses a copy under it, and runs nothing native from the copy.
 pin_in "$REPRO_MODE" "the probe takes only an absolute HOME"  'case "${HOME:-}" in /*) h="$(CDPATH= cd -P -- "$HOME" && pwd -P)" || h= ;; *) h= ;; esac'
 pin_in "$REPRO_MODE" "the probe refuses an unusable HOME"    '[ -n "$h" ] && [ "$h" != / ] && [ "$h$r" = "$(printf '"'"'%s'"'"' "$h$r" | tr -d '"'"'"\\\n'"'"')" ] || { echo '"'"'HOME is unusable: grading by reading'"'"'; exit 1; }'
@@ -118,7 +116,6 @@ pin_in "$REPRO_MODE" "the untrusted-code rule still names other processes' envir
 absent_in "$REPRO_MODE" "the prose no longer concedes other processes' environments" 'read the arguments and environment of your other processes'
 pin_in "$REPRO_MODE" "the prose says what the box denies"     'On both systems it denies network access, every write outside the copy, and every read under your home directory'
 pin_in "$REPRO_MODE" "the prose names the macOS exec denial"  'it refuses to run or load as native code any file in the copy'
-pin_in "$REPRO_MODE" "the prose names the Linux socket limit" 'though a socket elsewhere stays reachable'
 pin_in "$REPRO_MODE" "copy scripts run through an interpreter" 'Run a script in the copy through its interpreter'
 pin_in "$REPRO_MODE" "a link cannot get round the read denial" 'so a link cannot get round the read denial'
 pin_in "$REPRO_MODE" "the prose names the HOME refusal"       'The command refuses to run when `HOME` is unset, relative, `/` or not a directory, when it or the copy has a quote, backslash or newline in its path, when it is not your account'"'"'s home directory, or when the copy resolves under it'
@@ -220,6 +217,184 @@ pin_in "$CONS_MODE" "the budget partial is unbacked"         'Such a verdict is 
 pin "the verdict rules name the exception"   '**The one unbacked `partial` — a budget reached.**'
 pin_in "$CONS_MODE" "an info backing would pass the gate"    'an `info` one would let the `--fail-on` gate pass an unverified consideration'
 pin_in "$COMMAND" "the command gates a budget partial"      'a `partial` whose `note` begins `budget reached:`'
+
+# W2670: the probe hardening taken back from the codex port (its W2642 and
+# W2669). The command ends what it starts: the EXIT trap kills the snippet's
+# process group and its process ID, each only while it is still the snippet's,
+# unlocks the copy's directories and removes the copy; the macOS box execs
+# sandbox-exec and starts the snippet through /usr/bin/perl as the leader of its
+# own process group, so this holds in any shell; the profile denies /dev/tty*;
+# the Linux box execs bwrap, empties all of /var, and refuses to probe when a
+# bounded search finds a socket, a named pipe or a second path to HOME; and the
+# snippet runs in the background with no input, its output through `| cat`.
+# scripts/check_probe_cleanup.sh runs the block on macOS; these rows pin its text.
+PROBE_CLEANUP="$SCRIPT_DIR/check_probe_cleanup.sh"
+[ -f "$PROBE_CLEANUP" ] || { echo "FAIL: $PROBE_CLEANUP not found"; exit 1; }
+pin_in "$REPRO_MODE" "the EXIT trap kills the snippet's group and process, unlocks and removes the copy" 'p=; g=; trap '"'"'trap "" PIPE; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"'"'"' EXIT; trap '"'"'exit 1'"'"' HUP INT TERM'
+pin_in "$REPRO_MODE" "the macOS box refuses to probe without /usr/bin/perl" '[ -x /usr/bin/perl ] || { echo '"'"'no /usr/bin/perl to give the snippet its own process group: grading by reading'"'"'; exit 1; }'
+pin_in "$REPRO_MODE" "the macOS box line, exec and perl process-group step included" 'box() { exec sandbox-exec -p "(version 1)(allow default)(deny network*)(deny mach-lookup)(deny lsopen)(deny appleevent-send)(deny process-exec (literal \"/usr/bin/open\") (literal \"/bin/launchctl\") (literal \"/usr/bin/osascript\"))(deny process-exec (subpath \"$r\"))(deny file-map-executable (subpath \"$r\"))(deny file-read* (subpath \"$h\"))(deny job-creation)(deny signal (require-not (target same-sandbox)))(deny process-info* (require-not (target same-sandbox)))(deny mach-priv-task-port (require-not (target same-sandbox)))(deny mach-task-name (require-not (target same-sandbox)))(deny mach-task-read (require-not (target same-sandbox)))(deny mach-task-inspect (require-not (target same-sandbox)))(deny ipc-posix*)(deny ipc-sysv*)(deny file-read* (regex #\"^/dev/tty\"))(deny file-write* (require-all (require-not (subpath \"$r\")) (require-not (literal \"/dev/null\"))))" /usr/bin/env -i /usr/bin/perl -e '"'"'setpgrp(0, 0); exec { $ARGV[0] } @ARGV; exit 127'"'"' "$@"; }'
+pin_in "$REPRO_MODE" "the Linux socket search line" 'case "$h" in *\[*|*\**|*\?*) s=glob ;; *) s="$(timeout -k 2 10 find / \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp -o -path /var -o -type d ! -executable \) -prune -o -samefile "$h" \( -path "$h" -prune -o -print -quit \) -o \( -type s -o -type p \) -print -quit 2>/dev/null)" ;; esac && [ -z "$s" ] || { echo '"'"'a socket, a named pipe or a second path to HOME outside the hidden trees, or a search that did not finish: grading by reading'"'"'; exit 1; }'
+pin_in "$REPRO_MODE" "the Linux box line, exec and /var included" 'box() { exec bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs /var --tmpfs "$h" --bind "$r" "$r" --unshare-all --new-session --die-with-parent "$@"; }'
+pin_in "$REPRO_MODE" "the last line runs the snippet in the background and pipes through cat" 'box env -i PATH="$PATH" LANG=C HOME="$r" TMPDIR="$r" <the one test or snippet that settles the question> </dev/null & p=$! g=$!; wait "$p"; s=$? p=; kill -0 -- "-$g" 2>/dev/null || g=; echo "snippet exit: $s" ) 2>&1 | cat'
+pin_in "$REPRO_MODE" "the trap ignores SIGPIPE" 'trap "" PIPE;'
+pin_in "$REPRO_MODE" "the trap kills the group only while g is set" '[ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null;'
+pin_in "$REPRO_MODE" "the trap kills the process only while p is set" '[ -z "$p" ] || kill -KILL "$p" 2>/dev/null;'
+pin_in "$REPRO_MODE" "the trap unlocks only directories, inside the box" '! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"'
+absent_in "$REPRO_MODE" "no unlock outside the box, where chmod would follow a swapped-in link" 'find "$d" -type d -exec chmod'
+pin_in "$REPRO_MODE" "the prose says the unlock runs inside the box" 'The unlock runs inside the box, so a link that a surviving process swaps in for one of the copy'"'"'s directories cannot turn it on a file outside the copy'
+pin_in "$README" "the README says the unlock runs inside the box" 'inside the box so that a link a surviving process swaps in cannot turn the unlock on a file outside the copy'
+pin_in "$REPRO_MODE" "the macOS box execs sandbox-exec" 'box() { exec sandbox-exec -p "(version 1)'
+pin_in "$REPRO_MODE" "the perl step makes the snippet its own group leader, with no environment" '/usr/bin/env -i /usr/bin/perl -e '"'"'setpgrp(0, 0); exec { $ARGV[0] } @ARGV; exit 127'"'"' "$@"; }'
+pin_in "$REPRO_MODE" "the macOS box denies /dev/tty devices" '(deny ipc-sysv*)(deny file-read* (regex #\"^/dev/tty\"))(deny file-write*'
+pin_in "$REPRO_MODE" "the socket search is bounded" 'timeout -k 2 10 find /'
+pin_in "$REPRO_MODE" "a HOME holding a pattern character is not searched" 'case "$h" in *\[*|*\**|*\?*) s=glob ;;'
+pin_in "$REPRO_MODE" "a failed or non-empty search refuses" ';; esac && [ -z "$s" ] || {'
+pin_in "$REPRO_MODE" "the Linux box execs bwrap" 'box() { exec bwrap --ro-bind / /'
+pin_in "$REPRO_MODE" "the Linux box empties all of /var" '--tmpfs /run --tmpfs /tmp --tmpfs /var --tmpfs "$h" --bind "$r" "$r" --unshare-all --new-session'
+pin_in "$REPRO_MODE" "the snippet gets no input and runs in the background" '</dev/null & p=$! g=$!; wait "$p";'
+pin_in "$REPRO_MODE" "the reaped PID is forgotten and the group kept only while it has a member" 's=$? p=; kill -0 -- "-$g" 2>/dev/null || g=;'
+pin_in "$REPRO_MODE" "the snippet exit status is printed and the output piped" 'echo "snippet exit: $s" ) 2>&1 | cat'
+absent_in "$REPRO_MODE" "the old EXIT trap that only removed the copy is gone" 'trap '"'"'rm -rf "$d"'"'"' EXIT'
+absent_in "$REPRO_MODE" "the box no longer leaves /var outside /var/tmp visible" '--tmpfs /var/tmp'
+absent_in "$REPRO_MODE" "no job-control guard the shell may refuse" 'set -m'
+absent_in "$REPRO_MODE" "no single kill of a reaped PID" 'kill -KILL -- "-$p" "$p"'
+absent_in "$REPRO_MODE" "no recursive chmod that could follow into the copy's files" 'chmod -R'
+pin_in "$REPRO_MODE" "the prose names the hidden trees on Linux" '`/run`, `/tmp`, `/var` and your home directory are empty, so no socket or file under them is there to connect to or link; and the snippet gets its own session.'
+pin_in "$REPRO_MODE" "the prose names the socket search" 'Before the box starts, the command searches the rest of the filesystem for a socket or a named pipe, and for a second path to your home directory, such as a bind mount of it, which the box would not empty, for at most ten seconds (twelve if `find` ignores the first signal).'
+pin_in "$REPRO_MODE" "the prose names what the search refuses on" 'It refuses to probe when the search finds one, such as a Nix daemon'"'"'s socket under `/nix/var`, when the search fails or does not finish, or when the path to your home directory holds a `*`, `?` or `[`, which `find` would read as a pattern.'
+pin_in "$REPRO_MODE" "the prose names what the search reads and skips" 'The search reads only names and file types, but on a network filesystem those reads reach its server; it skips `/dev` and `/proc`, which the box replaces, `/sys`, which holds no socket, and any directory you cannot search, under which the snippet, running as you, cannot reach a socket either.'
+pin_in "$REPRO_MODE" "the prose names the home bind-mount residual" 'It does not see a bind mount, at a path outside your home directory, of a directory inside it, such as `~/site` mounted at `/srv/site`, so on a host with one the snippet can read what that mount exposes.'
+pin_in "$REPRO_MODE" "the prose names the search-once residual" 'And it looks only once, before the box starts, so a socket, a named pipe or a mount that appears on the host after it can be reached from the box.'
+pin_in "$REPRO_MODE" "the prose says the snippet runs in the background" 'The snippet runs in the background with no input and the command waits for it, so a signal to the command ends the wait at once.'
+pin_in "$REPRO_MODE" "the prose says no terminal reaches the snippet" 'Its output reaches you through a pipe, never a terminal, and on macOS the box refuses to open `/dev/tty` or any other `/dev/tty*` device (on Linux `--new-session` cuts the snippet off from your terminal), so a snippet cannot push input into the terminal of the shell that runs the command; since the command'"'"'s own exit status is the pipe'"'"'s, it prints the snippet'"'"'s as `snippet exit: <n>`.'
+pin_in "$REPRO_MODE" "the prose says the copy is gone before return" 'When the command exits it kills the snippet, on macOS its whole process group, then unlocks the copy'"'"'s directories, so a directory the snippet locked cannot keep it, and removes the copy, before you return; never leave work in it for a later command.'
+pin_in "$REPRO_MODE" "the prose says a reaped PID is never signalled" 'Once it has waited for the snippet it no longer signals the snippet'"'"'s process ID, which the system may then hand out again, and it signals the snippet'"'"'s process group only if that group still had a member a moment before, because the system never hands out a process ID still in use as a group ID.'
+pin_in "$REPRO_MODE" "the prose names the perl process-group step" 'On macOS the box starts the snippet through `/usr/bin/perl`, which makes it the leader of its own process group whatever shell runs the command, `zsh` without a terminal included, so the command refuses to probe on a Mac without `/usr/bin/perl`.'
+pin_in "$REPRO_MODE" "the prose says both boxes exec" 'On both systems `box` runs `sandbox-exec` or `bwrap` with `exec`, in place of the job'"'"'s shell, so the command'"'"'s kill reaches the box itself rather than a shell above it, and on Linux the box'"'"'s own process namespace ends every process in it when the snippet exits or the box is killed.'
+pin_in "$REPRO_MODE" "the prose names the process-group leaver residual" 'On macOS a process that leaves the snippet'"'"'s process group, such as one that calls `setsid()` or `setpgid()`, can outlive the command: the command signals only the group it started, never a process by name, and nothing proves it started a process that has left.'
+pin_in "$REPRO_MODE" "the prose says the leaver stays in the box" 'Such a process stays in the box, which every process the snippet starts inherits, so it still has no network access, no read under your home directory, no signal to a process outside the box and no write outside the copy'"'"'s directory, which it can create again once the command has removed it; while it holds the command'"'"'s output open, the command does not return.'
+pin_in "$REPRO_MODE" "the prose names the SIGKILL residual on either system" 'On either system a command killed with `SIGKILL`, which no trap can catch, kills nothing and removes nothing, so the snippet and what it started can keep running inside the box until they end on their own, and the copy stays behind.'
+pin_in "$REPRO_MODE" "the prose says refusing and proven kills win" 'Where a check cannot finish, refusing to probe wins over probing, and killing only what the command can prove it started wins over complete cleanup.'
+pin_in "$REPRO_MODE" "a surviving process can leave a copy" 'and so can a snippet process that outlives the command, by creating the copy'"'"'s directory again'
+absent_in "$REPRO_MODE" "the prose no longer says a socket elsewhere stays reachable" 'though a socket elsewhere stays reachable'
+absent_in "$REPRO_MODE" "the old copy-removal sentence is gone" 'The copy is removed when that command exits'
+absent_in "$REPRO_MODE" "no Codex tool name for the probe command" 'one `shell` command'
+absent_in "$REPRO_MODE" "no Codex sandbox paragraph" 'Codex CLI runs'
+pin_in "$README" "the README names the macOS tty denial" 'opening `/dev/tty` or any other `/dev/tty*` device'
+pin_in "$README" "the README names the Linux hidden trees" 'an empty `/run`, `/tmp`, `/var` and home directory, so no Unix socket under them is reachable'
+pin_in "$README" "the README names the socket search" 'On Linux the command first searches the rest of the filesystem, for at most ten seconds (twelve if `find` ignores the first signal), and refuses to probe when it finds a socket, a named pipe or a second path to your home directory'
+pin_in "$README" "the README names the network-filesystem cost" 'the search reads only names and file types, but on a network filesystem those reads reach its server'
+pin_in "$README" "the README names the home bind-mount residual" 'It cannot see a bind mount, at a path outside your home directory, of a directory inside it'
+pin_in "$README" "the README names the search-once residual" 'it looks only once, before the box starts, so a socket, a named pipe or a mount that appears afterwards can be reached from the box'
+pin_in "$README" "the README names the pipe and snippet exit" 'its output comes back through a pipe, never a terminal'
+pin_in "$README" "the README names the kill, unlock and remove" 'On exit the command kills the snippet — on macOS its whole process group, which the box starts through `/usr/bin/perl` as the group'"'"'s leader'
+pin_in "$README" "the README names the perl refusal" 'the probe refuses to run on a Mac without `/usr/bin/perl`'
+pin_in "$README" "the README names the process-group leaver residual" 'On macOS a process that leaves the snippet'"'"'s process group, such as one that calls `setsid()` or `setpgid()`, can outlive the command'
+pin_in "$README" "the README names the SIGKILL residual on either system" 'On either system a command killed with `SIGKILL`, which no trap can catch, kills nothing and removes nothing'
+pin_in "$README" "the README says a survivor can leave a copy" 'or a process the snippet started that outlives the command, can leave a copy behind'
+pin_in "$README" "the README names the macOS cleanup check" '`scripts/check_probe_cleanup.sh` runs the probe block itself on macOS'
+pin_in "$README" "the README says CI does not run the cleanup check" 'CI does not run it'
+absent_in "$README" "the README no longer names /var/tmp alone" '`/var/tmp`'
+pin_in "$SKILL" "the skill names the Linux socket limit and search" 'on Linux it hides the Unix sockets under `/run`, `/tmp`, `/var` and your home directory, and runs nothing when a search finds a socket, a named pipe or a second path to your home directory anywhere else, or cannot finish'
+pin_in "$SKILL" "the skill names the home bind-mount residual" 'a bind mount elsewhere of a directory inside your home directory stays readable'
+pin_in "$SKILL" "the skill names the search-once residual" 'the search runs only once, before the box starts'
+pin_in "$SKILL" "the skill says the snippet ends before the copy goes" 'When that command exits it ends the snippet and removes the copy, before returning'
+pin_in "$SKILL" "the skill names the process-group leaver residual" 'on macOS a process that leaves the snippet'"'"'s process group, such as one that calls `setsid()` or `setpgid()`, can outlive the command, still inside the sandbox'
+pin_in "$SKILL" "the skill names the SIGKILL residual on either system" 'on either system a command killed with `SIGKILL` runs no cleanup, so the snippet can keep running and the copy stays behind'
+absent_in "$SKILL" "the skill no longer says only that the copy is removed" 'and removes the copy before returning'
+pin_in "$PROBE_CLEANUP" "the cleanup check takes the block with the pin's own awk" 'block="$(awk '"'"'/^\*\*Reproduce only in a temporary copy/ { f = 1; next }'
+pin_in "$PROBE_CLEANUP" "the cleanup check finds the fences at column 0" 'f && !b && /^```bash$/ { b = 1; next } b && /^```$/ { exit } b'"'"' "$MODE")"'
+
+# The whole block, byte for byte. The rows above pin fragments, and a rule
+# slipped in between two of them -- an (allow ...) after a deny in the macOS
+# profile, a --share-net or a home --bind in the bwrap line, another variable
+# in env -i, a new line in the subshell -- would pass every one. So the fenced
+# block under the reproduction rule must equal these 20 lines exactly: D376,
+# D377 and D378's block with W2670's changes.
+IFS= read -r -d '' PROBE_BLOCK_WANT <<'PROBE_BLOCK_END' || true
+( [ -z "${CI:-}" ] || { echo 'CI is set: grading by reading'; exit 1; }
+  d="$(mktemp -d "${TMPDIR:-/tmp}/stride-security-probe.XXXXXX")" || exit 1
+  p=; g=; trap 'trap "" PIPE; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"' EXIT; trap 'exit 1' HUP INT TERM
+  git --no-lazy-fetch version >/dev/null 2>&1 || { echo 'git before 2.44: grading by reading'; exit 1; }
+  git --no-lazy-fetch -c core.fsmonitor=false ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - | tar -xf - -C "$d"
+  [ -z "$(find "$d" -type l)" ] || { echo 'probe copy holds a link: grading by reading'; exit 1; }
+  r="$(cd "$d" && pwd -P)" && cd "$r" || exit 1
+  case "${HOME:-}" in /*) h="$(CDPATH= cd -P -- "$HOME" && pwd -P)" || h= ;; *) h= ;; esac
+  [ -n "$h" ] && [ "$h" != / ] && [ "$h$r" = "$(printf '%s' "$h$r" | tr -d '"\\\n')" ] || { echo 'HOME is unusable: grading by reading'; exit 1; }
+  a="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)"; [ -n "$a" ] || a="$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p')"
+  [ -z "$a" ] || [ "$(CDPATH= cd -P -- "$a" 2>/dev/null && pwd -P)" = "$h" ] || { echo 'HOME is not your home directory: grading by reading'; exit 1; }
+  case "$r/" in "$h"/*) echo 'probe copy is under HOME: grading by reading'; exit 1;; esac
+  if command -v sandbox-exec >/dev/null 2>&1; then
+    [ -x /usr/bin/perl ] || { echo 'no /usr/bin/perl to give the snippet its own process group: grading by reading'; exit 1; }
+    box() { exec sandbox-exec -p "(version 1)(allow default)(deny network*)(deny mach-lookup)(deny lsopen)(deny appleevent-send)(deny process-exec (literal \"/usr/bin/open\") (literal \"/bin/launchctl\") (literal \"/usr/bin/osascript\"))(deny process-exec (subpath \"$r\"))(deny file-map-executable (subpath \"$r\"))(deny file-read* (subpath \"$h\"))(deny job-creation)(deny signal (require-not (target same-sandbox)))(deny process-info* (require-not (target same-sandbox)))(deny mach-priv-task-port (require-not (target same-sandbox)))(deny mach-task-name (require-not (target same-sandbox)))(deny mach-task-read (require-not (target same-sandbox)))(deny mach-task-inspect (require-not (target same-sandbox)))(deny ipc-posix*)(deny ipc-sysv*)(deny file-read* (regex #\"^/dev/tty\"))(deny file-write* (require-all (require-not (subpath \"$r\")) (require-not (literal \"/dev/null\"))))" /usr/bin/env -i /usr/bin/perl -e 'setpgrp(0, 0); exec { $ARGV[0] } @ARGV; exit 127' "$@"; }
+  elif command -v bwrap >/dev/null 2>&1; then
+    case "$h" in *\[*|*\**|*\?*) s=glob ;; *) s="$(timeout -k 2 10 find / \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp -o -path /var -o -type d ! -executable \) -prune -o -samefile "$h" \( -path "$h" -prune -o -print -quit \) -o \( -type s -o -type p \) -print -quit 2>/dev/null)" ;; esac && [ -z "$s" ] || { echo 'a socket, a named pipe or a second path to HOME outside the hidden trees, or a search that did not finish: grading by reading'; exit 1; }
+    box() { exec bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs /var --tmpfs "$h" --bind "$r" "$r" --unshare-all --new-session --die-with-parent "$@"; }
+  else echo 'no probe sandbox: grading by reading'; exit 1; fi
+  box env -i PATH="$PATH" LANG=C HOME="$r" TMPDIR="$r" <the one test or snippet that settles the question> </dev/null & p=$! g=$!; wait "$p"; s=$? p=; kill -0 -- "-$g" 2>/dev/null || g=; echo "snippet exit: $s" ) 2>&1 | cat
+PROBE_BLOCK_END
+probe_block_of() { # $1=mode file -- the fenced bash block under the reproduction rule
+  awk '/^\*\*Reproduce only in a temporary copy/ { f = 1; next }
+  f && !b && /^```bash$/ { b = 1; next } b && /^```$/ { exit } b' "$1"
+}
+probe_block_differs() { # $1=mode file -- says how it differs; status 1 when it is the pinned block
+  local got want n
+  got="$(probe_block_of "$1")"
+  want="$(printf '%s' "$PROBE_BLOCK_WANT")"
+  if [ -z "$got" ]; then
+    echo "no fenced bash block under the reproduction rule"; return 0
+  fi
+  [ "$got" = "$want" ] && return 1
+  n="$(awk 'NR == FNR { w[FNR] = $0; next } !(FNR in w) || w[FNR] != $0 { print FNR; found = 1; exit }
+    END { if (!found) print FNR + 1 }' <(printf '%s\n' "$want") <(printf '%s\n' "$got"))"
+  echo "it differs from the pinned 20 lines at block line $n (it has $(printf '%s\n' "$got" | wc -l | tr -d ' ') lines)"
+  return 0
+}
+if why="$(probe_block_differs "$REPRO_MODE")"; then
+  echo "FAIL: the probe block is pinned byte for byte -- $why"; fail=1
+else
+  echo "ok: the probe block is pinned byte for byte"
+fi
+
+# Break-its for that pin, on copies of the mode file: each must fail it, and a
+# replace that changes nothing fails too, so a break-it cannot pass by missing.
+probe_tmp="$(mktemp -d "${TMPDIR:-/tmp}/stride-agent-contract.XXXXXX")" || probe_tmp=
+if [ -z "$probe_tmp" ]; then
+  echo "FAIL: break-it: no scratch directory for the probe-block break-its"; fail=1
+else
+  trap 'rm -rf "$probe_tmp"' EXIT
+  probe_break() { # $1=label $2=fixed-string from $3=to -- FROM and TO reach awk unescaped through ENVIRON
+    local copy="$probe_tmp/reproduction.md"
+    FROM="$2" TO="$3" awk '{ out = ""; s = $0
+      while ((i = index(s, ENVIRON["FROM"])) > 0) { out = out substr(s, 1, i - 1) ENVIRON["TO"]; s = substr(s, i + length(ENVIRON["FROM"])) }
+      print out s }' "$REPRO_MODE" > "$copy"
+    if cmp -s "$REPRO_MODE" "$copy"; then
+      echo "FAIL: break-it: $1 -- the replace did not land"; fail=1
+    elif probe_block_differs "$copy" >/dev/null; then
+      echo "ok: break-it: $1"
+    else
+      echo "FAIL: break-it: $1 -- the whole-block pin still passes"; fail=1
+    fi
+  }
+  cp "$REPRO_MODE" "$probe_tmp/reproduction.md"
+  if probe_block_differs "$probe_tmp/reproduction.md" >/dev/null; then
+    echo "FAIL: break-it control: an unchanged copy fails the whole-block pin"; fail=1
+  else
+    echo "ok: break-it control: an unchanged copy passes the whole-block pin"
+  fi
+  probe_break "an allow rule after a deny in the macOS profile fails the block pin" \
+    '(deny job-creation)' '(deny job-creation)(allow file-read* (subpath \"$h\"))'
+  probe_break "a shared network in the Linux box fails the block pin" \
+    '--new-session --die-with-parent' '--new-session --share-net --die-with-parent'
+  probe_break "a home bind in the Linux box fails the block pin" \
+    '--bind "$r" "$r" --unshare-all' '--bind "$r" "$r" --bind "$h" "$h" --unshare-all'
+  probe_break "another inherited variable in env -i fails the block pin" \
+    'TMPDIR="$r" <the one test' 'TMPDIR="$r" SSH_AUTH_SOCK="$SSH_AUTH_SOCK" <the one test'
+  probe_break "a line slipped into the subshell fails the block pin" \
+    "trap 'exit 1' HUP INT TERM" "trap 'exit 1' HUP INT TERM
+  export PATH=\"\$PATH:.\""
+  probe_break "a block that is no longer a bash fence fails the block pin" '```bash' '```sh'
+fi
 
 # W2285: a 12-15 KB core (16 KiB ceiling since D377), rule packs and mode files read on demand from the
 # plugin root (never under agents/, where every .md registers as an agent),
