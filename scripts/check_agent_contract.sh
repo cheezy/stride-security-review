@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Text pins on agents/security-reviewer.md's SECURITY_RESULT_PATH contract (W2284),
 # its considerations-mode rules (W2275), its read-only tool contract (W2276) and
-# its one mode-tag spelling (W2278), its probe sandbox (D376, D378, W2670), its neutralised git forms (D377) and its considerations-mode tool budget
+# its one mode-tag spelling (W2278), its probe sandbox (D376, D378, W2670, W2671), its neutralised git forms (D377) and its considerations-mode tool budget
 # (W2282), plus the tag and flag in the command and skill, the command's
 # out-of-position verdict rule and one-document transform input (ported back
 # from the OpenCode port's W2375), and the shape, size and triggers of the agent
@@ -230,12 +230,12 @@ pin_in "$COMMAND" "the command gates a budget partial"      'a `partial` whose `
 # scripts/check_probe_cleanup.sh runs the block on macOS; these rows pin its text.
 PROBE_CLEANUP="$SCRIPT_DIR/check_probe_cleanup.sh"
 [ -f "$PROBE_CLEANUP" ] || { echo "FAIL: $PROBE_CLEANUP not found"; exit 1; }
-pin_in "$REPRO_MODE" "the EXIT trap kills the snippet's group and process, unlocks and removes the copy" 'p=; g=; trap '"'"'trap "" PIPE; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"'"'"' EXIT; trap '"'"'exit 1'"'"' HUP INT TERM'
+pin_in "$REPRO_MODE" "the EXIT trap kills the snippet's group and process, unlocks and removes the copy" 'p=; g=; trap '"'"'trap "" PIPE; cd /; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"'"'"' EXIT; trap '"'"'exit 1'"'"' HUP INT TERM'
 pin_in "$REPRO_MODE" "the macOS box refuses to probe without /usr/bin/perl" '[ -x /usr/bin/perl ] || { echo '"'"'no /usr/bin/perl to give the snippet its own process group: grading by reading'"'"'; exit 1; }'
 pin_in "$REPRO_MODE" "the macOS box line, exec and perl process-group step included" 'box() { exec sandbox-exec -p "(version 1)(allow default)(deny network*)(deny mach-lookup)(deny lsopen)(deny appleevent-send)(deny process-exec (literal \"/usr/bin/open\") (literal \"/bin/launchctl\") (literal \"/usr/bin/osascript\"))(deny process-exec (subpath \"$r\"))(deny file-map-executable (subpath \"$r\"))(deny file-read* (subpath \"$h\"))(deny job-creation)(deny signal (require-not (target same-sandbox)))(deny process-info* (require-not (target same-sandbox)))(deny mach-priv-task-port (require-not (target same-sandbox)))(deny mach-task-name (require-not (target same-sandbox)))(deny mach-task-read (require-not (target same-sandbox)))(deny mach-task-inspect (require-not (target same-sandbox)))(deny ipc-posix*)(deny ipc-sysv*)(deny file-read* (regex #\"^/dev/tty\"))(deny file-write* (require-all (require-not (subpath \"$r\")) (require-not (literal \"/dev/null\"))))" /usr/bin/env -i /usr/bin/perl -e '"'"'setpgrp(0, 0); exec { $ARGV[0] } @ARGV; exit 127'"'"' "$@"; }'
 pin_in "$REPRO_MODE" "the Linux socket search line" 'case "$h" in *\[*|*\**|*\?*) s=glob ;; *) s="$(timeout -k 2 10 find / \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp -o -path /var -o -type d ! -executable \) -prune -o -samefile "$h" \( -path "$h" -prune -o -print -quit \) -o \( -type s -o -type p \) -print -quit 2>/dev/null)" ;; esac && [ -z "$s" ] || { echo '"'"'a socket, a named pipe or a second path to HOME outside the hidden trees, or a search that did not finish: grading by reading'"'"'; exit 1; }'
 pin_in "$REPRO_MODE" "the Linux box line, exec and /var included" 'box() { exec bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs /var --tmpfs "$h" --bind "$r" "$r" --unshare-all --new-session --die-with-parent "$@"; }'
-pin_in "$REPRO_MODE" "the last line runs the snippet in the background and pipes through cat" 'box env -i PATH="$PATH" LANG=C HOME="$r" TMPDIR="$r" <the one test or snippet that settles the question> </dev/null & p=$! g=$!; wait "$p"; s=$? p=; kill -0 -- "-$g" 2>/dev/null || g=; echo "snippet exit: $s" ) 2>&1 | cat'
+pin_in "$REPRO_MODE" "the last line runs the snippet in the background and pipes through cat" 'box env -i PATH="$PATH" LANG=C HOME="$r" TMPDIR="$r" <the one test or snippet that settles the question> </dev/null & p=$! g=$!; wait "$p"; s=$? p=; kill -0 -- "-$g" 2>/dev/null || g=; echo "snippet exit: $s" ) 2>&1 | /bin/cat'
 pin_in "$REPRO_MODE" "the trap ignores SIGPIPE" 'trap "" PIPE;'
 pin_in "$REPRO_MODE" "the trap kills the group only while g is set" '[ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null;'
 pin_in "$REPRO_MODE" "the trap kills the process only while p is set" '[ -z "$p" ] || kill -KILL "$p" 2>/dev/null;'
@@ -253,7 +253,7 @@ pin_in "$REPRO_MODE" "the Linux box execs bwrap" 'box() { exec bwrap --ro-bind /
 pin_in "$REPRO_MODE" "the Linux box empties all of /var" '--tmpfs /run --tmpfs /tmp --tmpfs /var --tmpfs "$h" --bind "$r" "$r" --unshare-all --new-session'
 pin_in "$REPRO_MODE" "the snippet gets no input and runs in the background" '</dev/null & p=$! g=$!; wait "$p";'
 pin_in "$REPRO_MODE" "the reaped PID is forgotten and the group kept only while it has a member" 's=$? p=; kill -0 -- "-$g" 2>/dev/null || g=;'
-pin_in "$REPRO_MODE" "the snippet exit status is printed and the output piped" 'echo "snippet exit: $s" ) 2>&1 | cat'
+pin_in "$REPRO_MODE" "the snippet exit status is printed and the output piped" 'echo "snippet exit: $s" ) 2>&1 | /bin/cat'
 absent_in "$REPRO_MODE" "the old EXIT trap that only removed the copy is gone" 'trap '"'"'rm -rf "$d"'"'"' EXIT'
 absent_in "$REPRO_MODE" "the box no longer leaves /var outside /var/tmp visible" '--tmpfs /var/tmp'
 absent_in "$REPRO_MODE" "no job-control guard the shell may refuse" 'set -m'
@@ -305,16 +305,41 @@ absent_in "$SKILL" "the skill no longer says only that the copy is removed" 'and
 pin_in "$PROBE_CLEANUP" "the cleanup check takes the block with the pin's own awk" 'block="$(awk '"'"'/^\*\*Reproduce only in a temporary copy/ { f = 1; next }'
 pin_in "$PROBE_CLEANUP" "the cleanup check finds the fences at column 0" 'f && !b && /^```bash$/ { b = 1; next } b && /^```$/ { exit } b'"'"' "$MODE")"'
 
+# W2671: the command finds every tool it runs outside the box on PATH, from
+# the project root and then from inside the copy, where an empty or relative
+# entry such as `.` would run a file from the repository in that tool's place,
+# unboxed. So before it looks anything up it drops every such entry and refuses
+# when none is left, the EXIT trap moves to / before its own lookups, and the
+# pipe at the end, which starts from the project root before that clean-up,
+# names /bin/cat by its path.
+# scripts/check_probe_cleanup.sh runs both with planted tools.
+pin_in "$REPRO_MODE" "the probe drops every empty or relative PATH entry before any lookup" 'q="${PATH:-}:" x=; while [ -n "$q" ]; do e="${q%%:*}"; q="${q#*:}"; case "$e" in /*) x="${x:+$x:}$e" ;; esac; done; [ -n "$x" ] && PATH="$x" || { echo '"'"'PATH holds no absolute entry: grading by reading'"'"'; exit 1; }'
+pin_in "$REPRO_MODE" "the trap leaves the copy for / before it looks anything up" 'trap "" PIPE; cd /; [ -z "$g" ] ||'
+absent_in "$REPRO_MODE" "the trap no longer starts its lookups in the copy" 'trap "" PIPE; [ -z "$g" ]'
+absent_in "$REPRO_MODE" "the block never exports a widened PATH" 'export PATH'
+pin_in "$REPRO_MODE" "the prose names the PATH clean-up and its reason" 'Before it looks anything up, the command drops every empty or relative entry, such as `.`, from `PATH`, and refuses to probe when no entry is left: it finds each tool it runs outside the box on `PATH`, first from the project root and then from inside the copy, where such an entry would run a file from the repository in that tool'"'"'s place, outside the box.'
+pin_in "$REPRO_MODE" "the prose names the trap's move to /" 'When it exits, its trap moves to `/` before it looks anything up.'
+pin_in "$REPRO_MODE" "the output pipe names /bin/cat by its path" ') 2>&1 | /bin/cat'
+absent_in "$REPRO_MODE" "no bare cat, which the caller's PATH would find from the project root" ') 2>&1 | cat'
+pin_in "$REPRO_MODE" "the prose says why the pipe names /bin/cat" 'The pipe at its end starts before that clean-up, from the project root, so it names `/bin/cat` by its path.'
+pin_in "$README" "the README names the PATH clean-up" 'Before it looks anything up it drops every empty or relative entry, such as `.`, from `PATH`, and refuses when none is left'
+pin_in "$README" "the README names the trap's move to /" 'its exit trap moves to `/` before it looks anything up'
+pin_in "$README" "the README names /bin/cat by its path" 'names `/bin/cat` by its path'
+pin_in "$SKILL" "the skill names the PATH clean-up" 'The command drops every empty or relative `PATH` entry before it looks up a tool'
+pin_in "$PROBE_CLEANUP" "the cleanup check runs the block with relative PATH entries" 'relative PATH entries run nothing from the repository or the copy'
+pin_in "$PROBE_CLEANUP" "the cleanup check runs the trap's move to /" 'the trap'"'"'s move to / keeps a planted rm in the copy from running'
+
 # The whole block, byte for byte. The rows above pin fragments, and a rule
 # slipped in between two of them -- an (allow ...) after a deny in the macOS
 # profile, a --share-net or a home --bind in the bwrap line, another variable
 # in env -i, a new line in the subshell -- would pass every one. So the fenced
-# block under the reproduction rule must equal these 20 lines exactly: D376,
-# D377 and D378's block with W2670's changes.
+# block under the reproduction rule must equal these 21 lines exactly: D376,
+# D377 and D378's block with W2670's and W2671's changes.
 IFS= read -r -d '' PROBE_BLOCK_WANT <<'PROBE_BLOCK_END' || true
 ( [ -z "${CI:-}" ] || { echo 'CI is set: grading by reading'; exit 1; }
+  q="${PATH:-}:" x=; while [ -n "$q" ]; do e="${q%%:*}"; q="${q#*:}"; case "$e" in /*) x="${x:+$x:}$e" ;; esac; done; [ -n "$x" ] && PATH="$x" || { echo 'PATH holds no absolute entry: grading by reading'; exit 1; }
   d="$(mktemp -d "${TMPDIR:-/tmp}/stride-security-probe.XXXXXX")" || exit 1
-  p=; g=; trap 'trap "" PIPE; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"' EXIT; trap 'exit 1' HUP INT TERM
+  p=; g=; trap 'trap "" PIPE; cd /; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"' EXIT; trap 'exit 1' HUP INT TERM
   git --no-lazy-fetch version >/dev/null 2>&1 || { echo 'git before 2.44: grading by reading'; exit 1; }
   git --no-lazy-fetch -c core.fsmonitor=false ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - | tar -xf - -C "$d"
   [ -z "$(find "$d" -type l)" ] || { echo 'probe copy holds a link: grading by reading'; exit 1; }
@@ -331,7 +356,7 @@ IFS= read -r -d '' PROBE_BLOCK_WANT <<'PROBE_BLOCK_END' || true
     case "$h" in *\[*|*\**|*\?*) s=glob ;; *) s="$(timeout -k 2 10 find / \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp -o -path /var -o -type d ! -executable \) -prune -o -samefile "$h" \( -path "$h" -prune -o -print -quit \) -o \( -type s -o -type p \) -print -quit 2>/dev/null)" ;; esac && [ -z "$s" ] || { echo 'a socket, a named pipe or a second path to HOME outside the hidden trees, or a search that did not finish: grading by reading'; exit 1; }
     box() { exec bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs /var --tmpfs "$h" --bind "$r" "$r" --unshare-all --new-session --die-with-parent "$@"; }
   else echo 'no probe sandbox: grading by reading'; exit 1; fi
-  box env -i PATH="$PATH" LANG=C HOME="$r" TMPDIR="$r" <the one test or snippet that settles the question> </dev/null & p=$! g=$!; wait "$p"; s=$? p=; kill -0 -- "-$g" 2>/dev/null || g=; echo "snippet exit: $s" ) 2>&1 | cat
+  box env -i PATH="$PATH" LANG=C HOME="$r" TMPDIR="$r" <the one test or snippet that settles the question> </dev/null & p=$! g=$!; wait "$p"; s=$? p=; kill -0 -- "-$g" 2>/dev/null || g=; echo "snippet exit: $s" ) 2>&1 | /bin/cat
 PROBE_BLOCK_END
 probe_block_of() { # $1=mode file -- the fenced bash block under the reproduction rule
   awk '/^\*\*Reproduce only in a temporary copy/ { f = 1; next }
@@ -347,7 +372,7 @@ probe_block_differs() { # $1=mode file -- says how it differs; status 1 when it 
   [ "$got" = "$want" ] && return 1
   n="$(awk 'NR == FNR { w[FNR] = $0; next } !(FNR in w) || w[FNR] != $0 { print FNR; found = 1; exit }
     END { if (!found) print FNR + 1 }' <(printf '%s\n' "$want") <(printf '%s\n' "$got"))"
-  echo "it differs from the pinned 20 lines at block line $n (it has $(printf '%s\n' "$got" | wc -l | tr -d ' ') lines)"
+  echo "it differs from the pinned 21 lines at block line $n (it has $(printf '%s\n' "$got" | wc -l | tr -d ' ') lines)"
   return 0
 }
 if why="$(probe_block_differs "$REPRO_MODE")"; then
@@ -394,6 +419,11 @@ else
     "trap 'exit 1' HUP INT TERM" "trap 'exit 1' HUP INT TERM
   export PATH=\"\$PATH:.\""
   probe_break "a block that is no longer a bash fence fails the block pin" '```bash' '```sh'
+  probe_break "a PATH that keeps its relative entries fails the block pin" \
+    '[ -n "$x" ] && PATH="$x" ||' '[ -n "$x" ] ||'
+  probe_break "a trap that starts its lookups in the copy fails the block pin" \
+    'trap "" PIPE; cd /; [ -z' 'trap "" PIPE; [ -z'
+  probe_break "a bare cat at the end of the pipe fails the block pin" '2>&1 | /bin/cat' '2>&1 | cat'
 fi
 
 # W2285: a 12-15 KB core (16 KiB ceiling since D377), rule packs and mode files read on demand from the

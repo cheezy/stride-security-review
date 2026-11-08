@@ -19,7 +19,8 @@ intent, not shipped behaviour. All of the G452–G454 tasks were *planned* on
 2026-10-02; D376, a defect in the W2276 block, was added on 2026-10-15, and
 D378, a further defect in that block's macOS profile, on the same day. W2670,
 added on 2026-11-05, takes back into that block the hardening the codex port
-gave its copy.
+gave its copy, and W2671, the Gemini port's task, closed a `PATH` gap in it
+that its security review found, here first and then in the ports.
 
 ## Status
 
@@ -43,6 +44,7 @@ gave its copy.
 | D377 | — (follows W2276) | plugin | The agent's git forms and the probe's copy step start no program the reviewed repository's config or attributes name | released in 2.7.2 |
 | D378 | — (follows W2276) | plugin | The macOS probe sandbox denies signals, process-information calls, task ports and POSIX and System V IPC across its boundary | released in 2.7.2 |
 | W2670 | — (follows D378; taken back from the codex port's W2642 and W2669) | plugin | The probe command ends the snippet it starts in any shell, keeps it off the terminal, hides all of `/var` on Linux and refuses there when a host socket is reachable | landed, unreleased (`[Unreleased]` in the CHANGELOG) |
+| W2671 | — (follows W2670; found by the Gemini port's security review) | plugin | No tool the probe command runs outside the box is found through an empty or relative `PATH` entry, in the project root or in the copy | landed, unreleased (`[Unreleased]` in the CHANGELOG) |
 
 The "Where it lands" column decides who ports what:
 
@@ -676,6 +678,46 @@ with `gsub`, which reads an `&` in the replacement as the matched text, so its
 search-result break-it plants a syntax error rather than the break it names;
 this repo's copy uses `index` and `substr` instead, and the codex port owes
 that fix too.
+
+### W2671 — no tool lookup reaches the repository or the copy (landed, unreleased)
+
+**Change.** The probe command finds every tool it runs outside the box on
+`PATH`: `mktemp`, `git`, `tar` and `find` from the project root, `tr`,
+`getent`, `cut`, `id`, `sed` and `sandbox-exec` from inside the copy, and, in
+the EXIT trap, `sandbox-exec` or `bwrap` again and `rm`, still from inside the
+copy. With `.`, an empty entry or any other relative entry on `PATH`, a file
+in the repository named for one of them ran in its place, outside the box. The
+Gemini port's security review found the trap's case (W2671); the rest was
+there before W2670. The block grows from 20 lines to 21:
+
+- a new second line drops every empty or relative entry from `PATH`, with a
+  `while` loop over `${q%%:*}` and `${q#*:}` that runs the same in `bash`, `sh`
+  and `zsh`, and refuses to probe when none is left (`PATH holds no absolute
+  entry: grading by reading`). It drops rather than refuses because a relative
+  entry is common in a real `PATH` (an unexpanded `~/...` is one), and
+  refusing would turn the probe off wherever one is;
+- the EXIT trap runs `cd /` straight after `trap "" PIPE`, before its first
+  lookup;
+- the pipe at the end names `/bin/cat`, because it starts from the project
+  root, with the caller's `PATH`, before the new line runs.
+
+The paragraph after the block gains two sentences on the clean-up and the pipe,
+and `README.md` and the essentials skill say the same.
+`scripts/check_agent_contract.sh` pins the new line, the trap's `cd /` and the
+`/bin/cat`, keeps a trap without `cd /` and a bare `| cat` out, and its
+whole-block break-its show that a `PATH` that keeps its relative entries, a
+trap without `cd /` and a bare `cat` each fail the pin.
+`scripts/check_probe_cleanup.sh` runs the block from a scratch repository
+holding planted tools under those names, with `.`, an empty entry and
+relative entries on `PATH`, under each shell, and checks that none runs, that
+the snippet sees only the absolute entries, and that a `PATH` with no absolute
+entry refuses; with the new line taken out, the trap's `cd /` alone must keep a
+planted `rm` in the copy from running. Its break-its drop each of the three
+changes.
+
+**Per variant.** Re-copy the whole block and the paragraph after it. Every
+variant that ports W2670 owes this change; codex and Gemini carry it, ported
+within W2671.
 
 ### W2277 — `stride` consumes findings (planned; `stride`-side)
 
