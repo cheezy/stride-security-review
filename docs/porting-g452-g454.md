@@ -44,7 +44,7 @@ that its security review found, here first and then in the ports.
 | D377 | — (follows W2276) | plugin | The agent's git forms and the probe's copy step start no program the reviewed repository's config or attributes name | released in 2.7.2 |
 | D378 | — (follows W2276) | plugin | The macOS probe sandbox denies signals, process-information calls, task ports and POSIX and System V IPC across its boundary | released in 2.7.2 |
 | W2670 | — (follows D378; taken back from the codex port's W2642 and W2669) | plugin | The probe command ends the snippet it starts in any shell, keeps it off the terminal, hides all of `/var` on Linux and refuses there when a host socket is reachable | landed, unreleased (`[Unreleased]` in the CHANGELOG) |
-| W2671 | — (follows W2670; found by the Gemini port's security review) | plugin | No tool the probe command runs outside the box is found through an empty or relative `PATH` entry, in the project root or in the copy | landed, unreleased (`[Unreleased]` in the CHANGELOG) |
+| W2671 | — (follows W2670; found by the Gemini port's security review) | plugin | No tool the probe command runs outside the box is found through an empty or relative `PATH` entry, in the project root or in the copy; the exit trap uses only the system directories, and a relative `TMPDIR` is refused | landed, unreleased (`[Unreleased]` in the CHANGELOG) |
 
 The "Where it lands" column decides who ports what:
 
@@ -718,6 +718,34 @@ changes.
 **Per variant.** Re-copy the whole block and the paragraph after it. Every
 variant that ports W2670 owes this change; codex and Gemini carry it, ported
 within W2671.
+
+**Second review.** The Gemini port's second security review found two more
+gaps. An absolute `PATH` entry inside the repository, such as a project `bin`
+directory that direnv adds, is still searched for the tools the command runs
+outside the box, so the prose overstated the `PATH` line. And with a relative
+`TMPDIR`, `mktemp` names the copy relative to the project root, which the trap
+then misses from `/`, leaving the copy in the working tree. The block keeps
+its 21 lines:
+
+- the EXIT trap sets `PATH=/usr/bin:/bin:/usr/sbin:/sbin` straight after
+  `cd /`, so it searches no entry of the caller's; where `sandbox-exec` or
+  `bwrap` lives outside those four directories, it cannot start the box again
+  to unlock the copy;
+- a check before `mktemp` refuses a relative `${TMPDIR:-/tmp}`
+  (`TMPDIR is not an absolute path: grading by reading`);
+- the absolute-entry case before the trap is named as a residual: the prose,
+  `README.md` and the essentials skill say such an entry is still searched and
+  that the agent grades by reading when `PATH` holds one.
+
+`scripts/check_agent_contract.sh` pins the check, the trap's `PATH` and the new
+sentences, and keeps out a trap on the caller's `PATH` and the two old
+sentences. Its whole-block break-its drop each change.
+`scripts/check_probe_cleanup.sh` adds an absolute-entry case, where an `rm`
+planted first on `PATH` must not run in the trap, and a relative-`TMPDIR` case,
+where the block must refuse and leave no copy behind, with break-its for each.
+The trap's `cd /` on its own is now pinned only by its text, because the system
+`PATH` already keeps the copy's planted `rm` from running. Codex and Gemini
+carry this change too, ported within W2671.
 
 ### W2277 — `stride` consumes findings (planned; `stride`-side)
 

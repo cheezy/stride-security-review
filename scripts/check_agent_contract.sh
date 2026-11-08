@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Text pins on agents/security-reviewer.md's SECURITY_RESULT_PATH contract (W2284),
 # its considerations-mode rules (W2275), its read-only tool contract (W2276) and
-# its one mode-tag spelling (W2278), its probe sandbox (D376, D378, W2670, W2671), its neutralised git forms (D377) and its considerations-mode tool budget
+# its one mode-tag spelling (W2278), its probe sandbox (D376, D378, W2670, W2671, W2671 round 3), its neutralised git forms (D377) and its considerations-mode tool budget
 # (W2282), plus the tag and flag in the command and skill, the command's
 # out-of-position verdict rule and one-document transform input (ported back
 # from the OpenCode port's W2375), and the shape, size and triggers of the agent
@@ -230,7 +230,7 @@ pin_in "$COMMAND" "the command gates a budget partial"      'a `partial` whose `
 # scripts/check_probe_cleanup.sh runs the block on macOS; these rows pin its text.
 PROBE_CLEANUP="$SCRIPT_DIR/check_probe_cleanup.sh"
 [ -f "$PROBE_CLEANUP" ] || { echo "FAIL: $PROBE_CLEANUP not found"; exit 1; }
-pin_in "$REPRO_MODE" "the EXIT trap kills the snippet's group and process, unlocks and removes the copy" 'p=; g=; trap '"'"'trap "" PIPE; cd /; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"'"'"' EXIT; trap '"'"'exit 1'"'"' HUP INT TERM'
+pin_in "$REPRO_MODE" "the EXIT trap kills the snippet's group and process, unlocks and removes the copy" 'p=; g=; trap '"'"'trap "" PIPE; cd /; PATH=/usr/bin:/bin:/usr/sbin:/sbin; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"'"'"' EXIT; trap '"'"'exit 1'"'"' HUP INT TERM'
 pin_in "$REPRO_MODE" "the macOS box refuses to probe without /usr/bin/perl" '[ -x /usr/bin/perl ] || { echo '"'"'no /usr/bin/perl to give the snippet its own process group: grading by reading'"'"'; exit 1; }'
 pin_in "$REPRO_MODE" "the macOS box line, exec and perl process-group step included" 'box() { exec sandbox-exec -p "(version 1)(allow default)(deny network*)(deny mach-lookup)(deny lsopen)(deny appleevent-send)(deny process-exec (literal \"/usr/bin/open\") (literal \"/bin/launchctl\") (literal \"/usr/bin/osascript\"))(deny process-exec (subpath \"$r\"))(deny file-map-executable (subpath \"$r\"))(deny file-read* (subpath \"$h\"))(deny job-creation)(deny signal (require-not (target same-sandbox)))(deny process-info* (require-not (target same-sandbox)))(deny mach-priv-task-port (require-not (target same-sandbox)))(deny mach-task-name (require-not (target same-sandbox)))(deny mach-task-read (require-not (target same-sandbox)))(deny mach-task-inspect (require-not (target same-sandbox)))(deny ipc-posix*)(deny ipc-sysv*)(deny file-read* (regex #\"^/dev/tty\"))(deny file-write* (require-all (require-not (subpath \"$r\")) (require-not (literal \"/dev/null\"))))" /usr/bin/env -i /usr/bin/perl -e '"'"'setpgrp(0, 0); exec { $ARGV[0] } @ARGV; exit 127'"'"' "$@"; }'
 pin_in "$REPRO_MODE" "the Linux socket search line" 'case "$h" in *\[*|*\**|*\?*) s=glob ;; *) s="$(timeout -k 2 10 find / \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp -o -path /var -o -type d ! -executable \) -prune -o -samefile "$h" \( -path "$h" -prune -o -print -quit \) -o \( -type s -o -type p \) -print -quit 2>/dev/null)" ;; esac && [ -z "$s" ] || { echo '"'"'a socket, a named pipe or a second path to HOME outside the hidden trees, or a search that did not finish: grading by reading'"'"'; exit 1; }'
@@ -314,20 +314,41 @@ pin_in "$PROBE_CLEANUP" "the cleanup check finds the fences at column 0" 'f && !
 # names /bin/cat by its path.
 # scripts/check_probe_cleanup.sh runs both with planted tools.
 pin_in "$REPRO_MODE" "the probe drops every empty or relative PATH entry before any lookup" 'q="${PATH:-}:" x=; while [ -n "$q" ]; do e="${q%%:*}"; q="${q#*:}"; case "$e" in /*) x="${x:+$x:}$e" ;; esac; done; [ -n "$x" ] && PATH="$x" || { echo '"'"'PATH holds no absolute entry: grading by reading'"'"'; exit 1; }'
-pin_in "$REPRO_MODE" "the trap leaves the copy for / before it looks anything up" 'trap "" PIPE; cd /; [ -z "$g" ] ||'
+pin_in "$REPRO_MODE" "the trap leaves the copy for / before it looks anything up" 'trap "" PIPE; cd /; PATH=/usr/bin:/bin:/usr/sbin:/sbin; [ -z "$g" ] ||'
 absent_in "$REPRO_MODE" "the trap no longer starts its lookups in the copy" 'trap "" PIPE; [ -z "$g" ]'
 absent_in "$REPRO_MODE" "the block never exports a widened PATH" 'export PATH'
 pin_in "$REPRO_MODE" "the prose names the PATH clean-up and its reason" 'Before it looks anything up, the command drops every empty or relative entry, such as `.`, from `PATH`, and refuses to probe when no entry is left: it finds each tool it runs outside the box on `PATH`, first from the project root and then from inside the copy, where such an entry would run a file from the repository in that tool'"'"'s place, outside the box.'
-pin_in "$REPRO_MODE" "the prose names the trap's move to /" 'When it exits, its trap moves to `/` before it looks anything up.'
+pin_in "$REPRO_MODE" "the prose names the trap's move to /" 'When it exits, its trap moves to `/` and sets `PATH` to `/usr/bin:/bin:/usr/sbin:/sbin` before it looks anything up'
 pin_in "$REPRO_MODE" "the output pipe names /bin/cat by its path" ') 2>&1 | /bin/cat'
 absent_in "$REPRO_MODE" "no bare cat, which the caller's PATH would find from the project root" ') 2>&1 | cat'
 pin_in "$REPRO_MODE" "the prose says why the pipe names /bin/cat" 'The pipe at its end starts before that clean-up, from the project root, so it names `/bin/cat` by its path.'
 pin_in "$README" "the README names the PATH clean-up" 'Before it looks anything up it drops every empty or relative entry, such as `.`, from `PATH`, and refuses when none is left'
-pin_in "$README" "the README names the trap's move to /" 'its exit trap moves to `/` before it looks anything up'
+pin_in "$README" "the README names the trap's move to /" 'Its exit trap moves to `/` and sets `PATH` to `/usr/bin:/bin:/usr/sbin:/sbin` before it looks anything up'
 pin_in "$README" "the README names /bin/cat by its path" 'names `/bin/cat` by its path'
 pin_in "$SKILL" "the skill names the PATH clean-up" 'The command drops every empty or relative `PATH` entry before it looks up a tool'
 pin_in "$PROBE_CLEANUP" "the cleanup check runs the block with relative PATH entries" 'relative PATH entries run nothing from the repository or the copy'
-pin_in "$PROBE_CLEANUP" "the cleanup check runs the trap's move to /" 'the trap'"'"'s move to / keeps a planted rm in the copy from running'
+pin_in "$PROBE_CLEANUP" "the cleanup check runs the trap's move to /" 'the trap'"'"'s move to / and its system PATH keep a planted rm in the copy from running'
+
+# W2671 round 3, from the Gemini port's second security review: an absolute
+# PATH entry inside the repository is still searched outside the box, so the
+# EXIT trap takes the system PATH and the prose names the rest as a residual
+# to grade by reading; and a relative TMPDIR would give the trap, from /, a
+# copy path it misses, so the command refuses one before mktemp.
+pin_in "$REPRO_MODE" "the probe refuses a relative TMPDIR before mktemp" 'case "${TMPDIR:-/tmp}" in /*) ;; *) echo '"'"'TMPDIR is not an absolute path: grading by reading'"'"'; exit 1 ;; esac; d="$(mktemp -d'
+pin_in "$REPRO_MODE" "the trap looks its tools up only in the system directories" 'cd /; PATH=/usr/bin:/bin:/usr/sbin:/sbin; [ -z "$g" ]'
+absent_in "$REPRO_MODE" "the trap never looks a tool up on the caller's PATH" 'cd /; [ -z "$g" ]'
+pin_in "$REPRO_MODE" "the prose names the trap's system PATH and its cost" 'where `sandbox-exec` or `bwrap` is installed outside those four directories, the trap cannot start the box again to unlock the copy.'
+pin_in "$REPRO_MODE" "the prose names the absolute-entry residual" 'An absolute entry is kept even when it points into the repository'
+pin_in "$REPRO_MODE" "the prose says to grade by reading with a PATH entry inside the repository" 'when an entry of `PATH` is inside the repository, grade by reading.'
+pin_in "$REPRO_MODE" "the prose names the relative-TMPDIR refusal and its reason" 'The command also refuses to probe when `TMPDIR` holds a relative path, since `mktemp` would then name a copy relative to the project root'
+pin_in "$README" "the README names the absolute-entry residual" 'An absolute entry is still searched even when it points into the repository'
+pin_in "$README" "the README names the relative-TMPDIR refusal" 'the command refuses to probe when `TMPDIR` holds a relative path'
+absent_in "$README" "the README no longer says no repository file can run outside the box" 'so no file in the repository or the copy can run outside the box'
+pin_in "$SKILL" "the skill names the absolute-entry residual" 'an absolute entry inside the repository is still searched'
+pin_in "$SKILL" "the skill names the relative-TMPDIR refusal" 'the command refuses a relative `TMPDIR`'
+absent_in "$SKILL" "the skill no longer says no repository file can run outside the sandbox" 'so a file in the repository or the copy cannot run outside the sandbox in a tool'"'"'s place'
+pin_in "$PROBE_CLEANUP" "the cleanup check runs the trap with an absolute PATH entry" 'the trap runs no tool from an absolute PATH entry'
+pin_in "$PROBE_CLEANUP" "the cleanup check runs the block with a relative TMPDIR" 'a relative TMPDIR refuses to probe and leaves no copy in the repository'
 
 # The whole block, byte for byte. The rows above pin fragments, and a rule
 # slipped in between two of them -- an (allow ...) after a deny in the macOS
@@ -338,8 +359,8 @@ pin_in "$PROBE_CLEANUP" "the cleanup check runs the trap's move to /" 'the trap'
 IFS= read -r -d '' PROBE_BLOCK_WANT <<'PROBE_BLOCK_END' || true
 ( [ -z "${CI:-}" ] || { echo 'CI is set: grading by reading'; exit 1; }
   q="${PATH:-}:" x=; while [ -n "$q" ]; do e="${q%%:*}"; q="${q#*:}"; case "$e" in /*) x="${x:+$x:}$e" ;; esac; done; [ -n "$x" ] && PATH="$x" || { echo 'PATH holds no absolute entry: grading by reading'; exit 1; }
-  d="$(mktemp -d "${TMPDIR:-/tmp}/stride-security-probe.XXXXXX")" || exit 1
-  p=; g=; trap 'trap "" PIPE; cd /; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"' EXIT; trap 'exit 1' HUP INT TERM
+  case "${TMPDIR:-/tmp}" in /*) ;; *) echo 'TMPDIR is not an absolute path: grading by reading'; exit 1 ;; esac; d="$(mktemp -d "${TMPDIR:-/tmp}/stride-security-probe.XXXXXX")" || exit 1
+  p=; g=; trap 'trap "" PIPE; cd /; PATH=/usr/bin:/bin:/usr/sbin:/sbin; [ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null; [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; ! command -v box >/dev/null 2>&1 || (box env -i PATH="$PATH" find "$r" -type d -exec chmod u+rwx {} \;) >/dev/null 2>&1; rm -rf "$d"' EXIT; trap 'exit 1' HUP INT TERM
   git --no-lazy-fetch version >/dev/null 2>&1 || { echo 'git before 2.44: grading by reading'; exit 1; }
   git --no-lazy-fetch -c core.fsmonitor=false ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - | tar -xf - -C "$d"
   [ -z "$(find "$d" -type l)" ] || { echo 'probe copy holds a link: grading by reading'; exit 1; }
@@ -422,8 +443,12 @@ else
   probe_break "a PATH that keeps its relative entries fails the block pin" \
     '[ -n "$x" ] && PATH="$x" ||' '[ -n "$x" ] ||'
   probe_break "a trap that starts its lookups in the copy fails the block pin" \
-    'trap "" PIPE; cd /; [ -z' 'trap "" PIPE; [ -z'
+    'trap "" PIPE; cd /; PATH=' 'trap "" PIPE; PATH='
   probe_break "a bare cat at the end of the pipe fails the block pin" '2>&1 | /bin/cat' '2>&1 | cat'
+  probe_break "a block without the relative-TMPDIR refusal fails the block pin" \
+    'case "${TMPDIR:-/tmp}" in /*) ;; *) echo '"'"'TMPDIR is not an absolute path: grading by reading'"'"'; exit 1 ;; esac; ' ''
+  probe_break "a trap that searches the caller's PATH fails the block pin" \
+    'cd /; PATH=/usr/bin:/bin:/usr/sbin:/sbin; [ -z' 'cd /; [ -z'
 fi
 
 # W2285: a 12-15 KB core (16 KiB ceiling since D377), rule packs and mode files read on demand from the
