@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Text pins on agents/security-reviewer.md's SECURITY_RESULT_PATH contract (W2284),
 # its considerations-mode rules (W2275), its read-only tool contract (W2276) and
-# its one mode-tag spelling (W2278), its probe sandbox (D376, D378, W2670, W2671, W2671 round 3), its neutralised git forms (D377) and its considerations-mode tool budget
+# its one mode-tag spelling (W2278), its probe sandbox (D376, D378, W2670, W2671, W2671 round 3, W2385), its neutralised git forms (D377) and its considerations-mode tool budget
 # (W2282), plus the tag and flag in the command and skill, the command's
 # out-of-position verdict rule and one-document transform input (ported back
 # from the OpenCode port's W2375), and the shape, size and triggers of the agent
@@ -224,7 +224,8 @@ pin_in "$COMMAND" "the command gates a budget partial"      'a `partial` whose `
 # unlocks the copy's directories and removes the copy; the macOS box execs
 # sandbox-exec and starts the snippet through /usr/bin/perl as the leader of its
 # own process group, so this holds in any shell; the profile denies /dev/tty*;
-# the Linux box execs bwrap, empties all of /var, and refuses to probe when a
+# the Linux box execs bwrap, binds only the system directories read-only and
+# remounts its own root read-only (W2385), empties all of /var, and refuses to probe when a
 # bounded search finds a socket, a named pipe or a second path to HOME; and the
 # snippet runs in the background with no input, its output through `| cat`.
 # scripts/check_probe_cleanup.sh runs the block on macOS; these rows pin its text.
@@ -234,7 +235,7 @@ pin_in "$REPRO_MODE" "the EXIT trap kills the snippet's group and process, unloc
 pin_in "$REPRO_MODE" "the macOS box refuses to probe without /usr/bin/perl" '[ -x /usr/bin/perl ] || { echo '"'"'no /usr/bin/perl to give the snippet its own process group: grading by reading'"'"'; exit 1; }'
 pin_in "$REPRO_MODE" "the macOS box line, exec and perl process-group step included" 'box() { exec sandbox-exec -p "(version 1)(allow default)(deny network*)(deny mach-lookup)(deny lsopen)(deny appleevent-send)(deny process-exec (literal \"/usr/bin/open\") (literal \"/bin/launchctl\") (literal \"/usr/bin/osascript\"))(deny process-exec (subpath \"$r\"))(deny file-map-executable (subpath \"$r\"))(deny file-read* (subpath \"$h\"))(deny job-creation)(deny signal (require-not (target same-sandbox)))(deny process-info* (require-not (target same-sandbox)))(deny mach-priv-task-port (require-not (target same-sandbox)))(deny mach-task-name (require-not (target same-sandbox)))(deny mach-task-read (require-not (target same-sandbox)))(deny mach-task-inspect (require-not (target same-sandbox)))(deny ipc-posix*)(deny ipc-sysv*)(deny file-read* (regex #\"^/dev/tty\"))(deny file-write* (require-all (require-not (subpath \"$r\")) (require-not (literal \"/dev/null\"))))" /usr/bin/env -i /usr/bin/perl -e '"'"'setpgrp(0, 0); exec { $ARGV[0] } @ARGV; exit 127'"'"' "$@"; }'
 pin_in "$REPRO_MODE" "the Linux socket search line" 'case "$h" in *\[*|*\**|*\?*) s=glob ;; *) s="$(timeout -k 2 10 find / \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp -o -path /var -o -type d ! -executable \) -prune -o -samefile "$h" \( -path "$h" -prune -o -print -quit \) -o \( -type s -o -type p \) -print -quit 2>/dev/null)" ;; esac && [ -z "$s" ] || { echo '"'"'a socket, a named pipe or a second path to HOME outside the hidden trees, or a search that did not finish: grading by reading'"'"'; exit 1; }'
-pin_in "$REPRO_MODE" "the Linux box line, exec and /var included" 'box() { exec bwrap --ro-bind /usr /usr --ro-bind-try /bin /bin --ro-bind-try /sbin /sbin --ro-bind-try /lib /lib --ro-bind-try /lib32 /lib32 --ro-bind-try /lib64 /lib64 --ro-bind-try /libx32 /libx32 --ro-bind /etc /etc --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs /var --tmpfs "$h" --bind "$r" "$r" --unshare-all --new-session --die-with-parent --remount-ro / "$@"; }'
+pin_in "$REPRO_MODE" "the Linux box line, system directories only, root read-only" 'box() { exec bwrap --ro-bind /usr /usr --ro-bind-try /bin /bin --ro-bind-try /sbin /sbin --ro-bind-try /lib /lib --ro-bind-try /lib32 /lib32 --ro-bind-try /lib64 /lib64 --ro-bind-try /libx32 /libx32 --ro-bind /etc /etc --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs /var --tmpfs "$h" --bind "$r" "$r" --unshare-all --new-session --die-with-parent --remount-ro / "$@"; }'
 pin_in "$REPRO_MODE" "the last line runs the snippet in the background and pipes through cat" 'box env -i PATH="$PATH" LANG=C HOME="$r" TMPDIR="$r" <the one test or snippet that settles the question> </dev/null & p=$! g=$!; wait "$p"; s=$? p=; kill -0 -- "-$g" 2>/dev/null || g=; echo "snippet exit: $s" ) 2>&1 | /bin/cat'
 pin_in "$REPRO_MODE" "the trap ignores SIGPIPE" 'trap "" PIPE;'
 pin_in "$REPRO_MODE" "the trap kills the group only while g is set" '[ -z "$g" ] || kill -KILL -- "-$g" 2>/dev/null;'
@@ -263,8 +264,8 @@ pin_in "$REPRO_MODE" "the prose names the hidden trees on Linux" '`/run`, `/tmp`
 pin_in "$REPRO_MODE" "the prose names the socket search" 'Before the box starts, the command searches the rest of the filesystem for a socket or a named pipe, and for a second path to your home directory, such as a bind mount of it, which the box would not empty, for at most ten seconds (twelve if `find` ignores the first signal).'
 pin_in "$REPRO_MODE" "the prose names what the search refuses on" 'It refuses to probe when the search finds one, such as a Nix daemon'"'"'s socket under `/nix/var`, when the search fails or does not finish, or when the path to your home directory holds a `*`, `?` or `[`, which `find` would read as a pattern.'
 pin_in "$REPRO_MODE" "the prose names what the search reads and skips" 'The search reads only names and file types, but on a network filesystem those reads reach its server; it skips `/dev` and `/proc`, which the box replaces, `/sys`, which holds no socket, and any directory you cannot search, under which the snippet, running as you, cannot reach a socket either.'
-pin_in "$REPRO_MODE" "the prose names the home bind-mount residual" 'It does not see a bind mount, at a path outside your home directory, of a directory inside it, such as `~/site` mounted at `/srv/site`, so on a host with one the snippet can read what that mount exposes.'
-pin_in "$REPRO_MODE" "the prose names the search-once residual" 'And it looks only once, before the box starts, so a socket, a named pipe or a mount that appears on the host after it can be reached from the box.'
+pin_in "$REPRO_MODE" "the prose names the home bind-mount residual" 'It does not see a bind mount, at a path outside your home directory, of a directory inside it, so on a host with one under a bound directory, such as `~/site` mounted at `/usr/local/site`, the snippet can read what that mount exposes.'
+pin_in "$REPRO_MODE" "the prose names the search-once residual" 'And it looks only once, before the box starts, so a socket, a named pipe or a mount that appears after it under one of the bound directories can be reached from the box.'
 pin_in "$REPRO_MODE" "the prose says the snippet runs in the background" 'The snippet runs in the background with no input and the command waits for it, so a signal to the command ends the wait at once.'
 pin_in "$REPRO_MODE" "the prose says no terminal reaches the snippet" 'Its output reaches you through a pipe, never a terminal, and on macOS the box refuses to open `/dev/tty` or any other `/dev/tty*` device (on Linux `--new-session` cuts the snippet off from your terminal), so a snippet cannot push input into the terminal of the shell that runs the command; since the command'"'"'s own exit status is the pipe'"'"'s, it prints the snippet'"'"'s as `snippet exit: <n>`.'
 pin_in "$REPRO_MODE" "the prose says the copy is gone before return" 'When the command exits it kills the snippet, on macOS its whole process group, then unlocks the copy'"'"'s directories, so a directory the snippet locked cannot keep it, and removes the copy, before you return; never leave work in it for a later command.'
@@ -277,6 +278,14 @@ pin_in "$REPRO_MODE" "the prose names the SIGKILL residual on either system" 'On
 pin_in "$REPRO_MODE" "the prose says refusing and proven kills win" 'Where a check cannot finish, refusing to probe wins over probing, and killing only what the command can prove it started wins over complete cleanup.'
 pin_in "$REPRO_MODE" "a surviving process can leave a copy" 'and so can a snippet process that outlives the command, by creating the copy'"'"'s directory again'
 absent_in "$REPRO_MODE" "the prose no longer says a socket elsewhere stays reachable" 'though a socket elsewhere stays reachable'
+pin_in "$REPRO_MODE" "the Linux box binds only the system-directory allow-list" '--ro-bind /usr /usr --ro-bind-try /bin /bin --ro-bind-try /sbin /sbin --ro-bind-try /lib /lib --ro-bind-try /lib32 /lib32 --ro-bind-try /lib64 /lib64 --ro-bind-try /libx32 /libx32 --ro-bind /etc /etc --dev /dev'
+pin_in "$REPRO_MODE" "the Linux box remounts its root read-only" '--die-with-parent --remount-ro / "$@"; }'
+absent_in "$REPRO_MODE" "the Linux box no longer binds the whole root (W2385)" 'bwrap --ro-bind / /'
+absent_in "$REPRO_MODE" "the prose no longer names a /srv bind mount as reachable" '`~/site` mounted at `/srv/site`'
+pin_in "$REPRO_MODE" "the prose says what the Linux box binds and that nothing else is there" 'The Linux box binds only the system directories — `/usr`, `/bin`, `/sbin`, `/lib`, `/lib32`, `/lib64`, `/libx32` and `/etc`, read-only, each where it exists — and remounts its own root read-only, so nothing else of the host'"'"'s filesystem is there: no `/srv`, `/opt`, `/mnt`, `/media`, `/snap`, `/nix`, `/root`, `/sys` or other account'"'"'s home directory, and no pathname socket, named pipe or file under any of them to connect to, open or link.'
+pin_in "$REPRO_MODE" "the prose says the copy is the Linux box's one writable place" 'It has its own `/dev` and `/proc`, and the copy is the one place it can write.'
+pin_in "$REPRO_MODE" "the prose says the search still guards the bound directories" 'The search still guards the bound directories, where a socket, such as one under `/usr/local`, stays reachable from the box'
+pin_in "$REPRO_MODE" "the prose says a tool outside the bound directories does not start" 'and on Linux so is one installed outside the bound directories, such as under `/opt`, `/nix`, `/snap` or `/home/linuxbrew`, or reached through a link into one of them: the snippet does not start (`No such file or directory`, a non-zero `snippet exit`), so grade by reading.'
 absent_in "$REPRO_MODE" "the old copy-removal sentence is gone" 'The copy is removed when that command exits'
 absent_in "$REPRO_MODE" "no Codex tool name for the probe command" 'one `shell` command'
 absent_in "$REPRO_MODE" "no Codex sandbox paragraph" 'Codex CLI runs'
@@ -285,7 +294,7 @@ pin_in "$README" "the README names the Linux hidden trees" 'an empty `/run`, `/t
 pin_in "$README" "the README names the socket search" 'On Linux the command first searches the rest of the filesystem, for at most ten seconds (twelve if `find` ignores the first signal), and refuses to probe when it finds a socket, a named pipe or a second path to your home directory'
 pin_in "$README" "the README names the network-filesystem cost" 'the search reads only names and file types, but on a network filesystem those reads reach its server'
 pin_in "$README" "the README names the home bind-mount residual" 'It cannot see a bind mount, at a path outside your home directory, of a directory inside it'
-pin_in "$README" "the README names the search-once residual" 'it looks only once, before the box starts, so a socket, a named pipe or a mount that appears afterwards can be reached from the box'
+pin_in "$README" "the README names the search-once residual" 'it looks only once, before the box starts, so a socket, a named pipe or a mount that appears afterwards under a system directory can be reached from the box'
 pin_in "$README" "the README names the pipe and snippet exit" 'its output comes back through a pipe, never a terminal'
 pin_in "$README" "the README names the kill, unlock and remove" 'On exit the command kills the snippet — on macOS its whole process group, which the box starts through `/usr/bin/perl` as the group'"'"'s leader'
 pin_in "$README" "the README names the perl refusal" 'the probe refuses to run on a Mac without `/usr/bin/perl`'
@@ -295,8 +304,12 @@ pin_in "$README" "the README says a survivor can leave a copy" 'or a process the
 pin_in "$README" "the README names the macOS cleanup check" '`scripts/check_probe_cleanup.sh` runs the probe block itself on macOS'
 pin_in "$README" "the README says CI does not run the cleanup check" 'CI does not run it'
 absent_in "$README" "the README no longer names /var/tmp alone" '`/var/tmp`'
+pin_in "$README" "the README names the Linux system-directory binds" 'the system directories (`/usr`, `/bin`, `/sbin`, `/lib*` and `/etc`) read-only and nothing else of the host'"'"'s filesystem, so no socket elsewhere is there either'
+pin_in "$README" "the README names the Linux probe check" '`scripts/check_probe_linux.sh` runs the block on Linux, and the `linux-probe` workflow runs it on GitHub'"'"'s Ubuntu 24.04 runners'
+absent_in "$README" "the README no longer says the Linux box never ran" 'The Linux `bwrap` box has never been run.'
+pin_in "$SKILL" "the skill names the Linux system-directory binds" 'it shows nothing of the host'"'"'s filesystem but the system directories, read-only, so a tool installed elsewhere does not start and the agent grades by reading'
 pin_in "$SKILL" "the skill names the Linux socket limit and search" 'on Linux it hides the Unix sockets under `/run`, `/tmp`, `/var` and your home directory, and runs nothing when a search finds a socket, a named pipe or a second path to your home directory anywhere else, or cannot finish'
-pin_in "$SKILL" "the skill names the home bind-mount residual" 'a bind mount elsewhere of a directory inside your home directory stays readable'
+pin_in "$SKILL" "the skill names the home bind-mount residual" 'a bind mount under a system directory of a directory inside your home directory stays readable'
 pin_in "$SKILL" "the skill names the search-once residual" 'the search runs only once, before the box starts'
 pin_in "$SKILL" "the skill says the snippet ends before the copy goes" 'When that command exits it ends the snippet and removes the copy, before returning'
 pin_in "$SKILL" "the skill names the process-group leaver residual" 'on macOS a process that leaves the snippet'"'"'s process group, such as one that calls `setsid()` or `setpgid()`, can outlive the command, still inside the sandbox'
@@ -355,7 +368,7 @@ pin_in "$PROBE_CLEANUP" "the cleanup check runs the block with a relative TMPDIR
 # profile, a --share-net or a home --bind in the bwrap line, another variable
 # in env -i, a new line in the subshell -- would pass every one. So the fenced
 # block under the reproduction rule must equal these 21 lines exactly: D376,
-# D377 and D378's block with W2670's and W2671's changes.
+# D377 and D378's block with W2670's, W2671's and W2385's changes.
 IFS= read -r -d '' PROBE_BLOCK_WANT <<'PROBE_BLOCK_END' || true
 ( [ -z "${CI:-}" ] || { echo 'CI is set: grading by reading'; exit 1; }
   q="${PATH:-}:" x=; while [ -n "$q" ]; do e="${q%%:*}"; q="${q#*:}"; case "$e" in /*) x="${x:+$x:}$e" ;; esac; done; [ -n "$x" ] && PATH="$x" || { echo 'PATH holds no absolute entry: grading by reading'; exit 1; }
@@ -432,6 +445,12 @@ else
     '(deny job-creation)' '(deny job-creation)(allow file-read* (subpath \"$h\"))'
   probe_break "a shared network in the Linux box fails the block pin" \
     '--new-session --die-with-parent' '--new-session --share-net --die-with-parent'
+  probe_break "a Linux box that binds the whole root again fails the block pin" \
+    '--ro-bind /usr /usr --ro-bind-try /bin /bin' '--ro-bind / / --ro-bind-try /bin /bin'
+  probe_break "a Linux allow-list that grows fails the block pin" \
+    '--ro-bind /etc /etc --dev' '--ro-bind /etc /etc --ro-bind-try /opt /opt --dev'
+  probe_break "a writable root in the Linux box fails the block pin" \
+    '--die-with-parent --remount-ro / "$@"' '--die-with-parent "$@"'
   probe_break "a home bind in the Linux box fails the block pin" \
     '--bind "$r" "$r" --unshare-all' '--bind "$r" "$r" --bind "$h" "$h" --unshare-all'
   probe_break "another inherited variable in env -i fails the block pin" \

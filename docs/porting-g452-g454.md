@@ -472,7 +472,7 @@ it; Claude Code could not. opencode's `edit: false` still leaves its shell able
 to write, so the written rule is needed there too.
 Where no eval exists (see W2274), keep the shell and port the rule only.
 
-**D376, D378 and W2670 changed this block after 2.7.0** — re-copy it from the
+**D376, D378, W2670, W2671 and W2385 changed this block after 2.7.0** — re-copy it from the
 sections below, not from a 2.7.0 port.
 
 ### D376 — a confined probe sandbox (released in 2.7.1)
@@ -746,6 +746,34 @@ where the block must refuse and leave no copy behind, with break-its for each.
 The trap's `cd /` on its own is now pinned only by its text, because the system
 `PATH` already keeps the copy's planted `rm` from running. Codex and Gemini
 carry this change too, ported within W2671.
+
+### W2385 — the Linux box binds only the system directories (unreleased)
+
+**Change.** D376's Linux box kept `--ro-bind / /`, so a pathname Unix socket
+outside `/run`, `/tmp`, `/var` and the home directory stayed connectable from
+the snippet; only the bounded search before the box stood in the way. The box
+line now binds `/usr`, `/bin`, `/sbin`, `/lib`, `/lib32`, `/lib64`, `/libx32`
+and `/etc` read-only in its place (`--ro-bind-try` for all but `/usr` and
+`/etc`) and ends with `--remount-ro /`. Every other flag stays, in the same
+order, and the search line is unchanged. The block keeps its 21 lines. The
+paragraph after it says what the Linux box binds, that nothing else of the
+host's filesystem is there, that the search still guards the bound
+directories, that the bind-mount and search-once residuals now hold only under
+them, and that a tool installed outside them does not start, so the agent
+grades by reading. `README.md` and the essentials skill say the same.
+`scripts/check_agent_contract.sh` pins it and keeps `bwrap --ro-bind / /` out;
+its break-its revert to the whole root, grow the allow-list and drop the
+remount. The new `scripts/check_probe_linux.sh`, run by the `linux-probe`
+workflow on `ubuntu-24.04` and `ubuntu-24.04-arm`, is the first live run of
+the Linux path ([run 46742651433](https://github.com/cheezy/stride-security-review/actions/runs/46742651433)); it supersedes the earlier notes in
+this file that the `bwrap` path has not been run.
+
+**Per variant.** Re-copy the whole fenced block, the paragraph after it and the
+`README.md` and essentials-skill sentences; a variant that pins the block
+should pin it whole. Every variant that ports D376 owes this change, including
+the OpenCode port, whose W2373 took the block with D376's `--ro-bind / /`. A
+variant that can run GitHub Actions should port `scripts/check_probe_linux.sh`
+and the workflow with it.
 
 ### W2277 — `stride` consumes findings (planned; `stride`-side)
 
