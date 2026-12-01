@@ -1,0 +1,52 @@
+name: linux-probe
+
+# Runs the reproduction mode's probe block on Linux, where its bwrap box runs
+# (W2385). scripts/check_probe_linux.sh holds the checks.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['w2385-*']
+    paths:
+      - 'modes/reproduction.md'
+      - 'scripts/check_probe_linux.sh'
+      - '.github/workflows/linux-probe.yml'
+  pull_request:
+    paths:
+      - 'modes/reproduction.md'
+      - 'scripts/check_probe_linux.sh'
+      - '.github/workflows/linux-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      # actions/checkout v4.2.2 — pin to commit SHA, the plugin flags floating tags.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Install bubblewrap
+        run: sudo apt-get update -q && sudo apt-get install -y -q bubblewrap
+
+      # Ubuntu 24.04 refuses unprivileged user namespaces through AppArmor by
+      # default; bwrap needs one.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      # The block's search gives up after ten seconds; the runner images carry
+      # tens of gigabytes of toolchains it would have to walk.
+      - name: Remove the large toolchain trees
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/local/.ghcup /usr/share/swift /opt/az /opt/microsoft /opt/google /usr/local/share/powershell /usr/local/share/chromium /usr/local/lib/node_modules
+
+      - name: Contract pins
+        run: bash scripts/check_agent_contract.sh
+
+      - name: Linux probe
+        run: bash scripts/check_probe_linux.sh
