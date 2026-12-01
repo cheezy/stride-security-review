@@ -66,3 +66,18 @@ jobs:
           grep '^FAIL' out.txt
           grep -q '^FAIL: the /srv socket is absent inside the box' out.txt || { cat out.txt; echo "FAIL: the /srv socket check did not catch the whole-root box"; exit 1; }
           echo "ok: break-it: the whole-root box fails the Linux probe"
+
+      # Break-it: without --remount-ro / the box's root is writable, and the
+      # read-only-root check must catch it.
+      - name: Break-it, a writable root fails the Linux probe
+        run: |
+          set -u
+          copy="$(mktemp -d)/reproduction.md"
+          sed -e 's|--die-with-parent --remount-ro / "\$@"|--die-with-parent "$@"|' modes/reproduction.md > "$copy"
+          if cmp -s modes/reproduction.md "$copy"; then echo "FAIL: the break-it replace did not land"; exit 1; fi
+          if bash scripts/check_probe_linux.sh "$copy" > out.txt 2>&1; then
+            cat out.txt; echo "FAIL: the Linux probe passes with a writable root"; exit 1
+          fi
+          grep '^FAIL' out.txt
+          grep -q "^FAIL: the box's root is read-only" out.txt || { cat out.txt; echo "FAIL: the read-only-root check did not catch a writable root"; exit 1; }
+          echo "ok: break-it: a writable root fails the Linux probe"
