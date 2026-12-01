@@ -6,7 +6,6 @@ name: linux-probe
 on:
   workflow_dispatch:
   push:
-    branches: ['w2385-*']
     paths:
       - 'modes/reproduction.md'
       - 'scripts/check_probe_linux.sh'
@@ -50,3 +49,20 @@ jobs:
 
       - name: Linux probe
         run: bash scripts/check_probe_linux.sh
+
+      # Break-it: the same checks against D376's whole-root box must fail, so a
+      # pass above is the narrowed box's doing.
+      - name: Break-it, the whole-root box fails the Linux probe
+        run: |
+          set -u
+          copy="$(mktemp -d)/reproduction.md"
+          sed -e 's|bwrap --ro-bind /usr /usr --ro-bind-try /bin /bin --ro-bind-try /sbin /sbin --ro-bind-try /lib /lib --ro-bind-try /lib32 /lib32 --ro-bind-try /lib64 /lib64 --ro-bind-try /libx32 /libx32 --ro-bind /etc /etc --dev|bwrap --ro-bind / / --dev|' \
+              -e 's|--die-with-parent --remount-ro / "\$@"|--die-with-parent "$@"|' modes/reproduction.md > "$copy"
+          if cmp -s modes/reproduction.md "$copy"; then echo "FAIL: the break-it replace did not land"; exit 1; fi
+          grep -F 'box() { exec bwrap --ro-bind / / --dev' "$copy"
+          if bash scripts/check_probe_linux.sh "$copy" > out.txt 2>&1; then
+            cat out.txt; echo "FAIL: the Linux probe passes against the whole-root box"; exit 1
+          fi
+          grep '^FAIL' out.txt
+          grep -q '^FAIL: the /srv socket is absent inside the box' out.txt || { cat out.txt; echo "FAIL: the /srv socket check did not catch the whole-root box"; exit 1; }
+          echo "ok: break-it: the whole-root box fails the Linux probe"
